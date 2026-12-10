@@ -6,11 +6,14 @@ using static BistWeb.Veri.Veritabani;
 
 namespace BistWeb.Controllers
 {
+    // Kullanici tablosu icin CRUD
+    [YoneticiGerekli]
     public class KullaniciController : Controller
     {
         private readonly Veritabani _db;
         public KullaniciController(Veritabani db) => _db = db;
 
+        // okuyucu satirini Kullanici nesnesine ceviren ortak fonksiyon
         private static Kullanici Oku(SqlDataReader r) => new()
         {
             KullaniciId = (int)r["KullaniciId"],
@@ -36,13 +39,13 @@ namespace BistWeb.Controllers
             if (!ModelState.IsValid) return View("Form", model);
             try
             {
-                // KayitTarihi'ni yazmiyorum, DEFAULT GETDATE() dolduruyor
+                // KayitTarihi'ni yazmiyorum: DEFAULT GETDATE() kendisi dolduruyor
                 _db.Calistir("INSERT INTO Kullanici (KullaniciAdi, Eposta, Bakiye) VALUES (@Ad, @Eposta, @Bakiye)",
                     P("@Ad", model.KullaniciAdi.Trim()), P("@Eposta", model.Eposta.Trim()), P("@Bakiye", model.Bakiye));
                 TempData["Basari"] = $"{model.KullaniciAdi} eklendi.";
                 return RedirectToAction(nameof(Index));
             }
-            catch (SqlException ex)
+            catch (SqlException ex)                                       // ayni kullanici adi / e-posta (UNIQUE)
             {
                 ModelState.AddModelError("", HataMesaji(ex));
                 return View("Form", model);
@@ -85,7 +88,7 @@ namespace BistWeb.Controllers
                 _db.Calistir("DELETE FROM Kullanici WHERE KullaniciId = @Id", P("@Id", id));
                 TempData["Basari"] = "Kullanıcı silindi.";
             }
-            catch (SqlException ex) when (ex.Number == 547)
+            catch (SqlException ex) when (ex.Number == 547)               // izleme / portfoy kaydi var (FK)
             {
                 TempData["Hata"] = "Bu kullanıcının izleme listesi ya da portföy işlemi var; önce onlar silinmeli.";
             }

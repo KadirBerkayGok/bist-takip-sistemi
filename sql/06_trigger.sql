@@ -10,23 +10,23 @@ GO
 -- tek INSERT ile 15.000 satir gelirse 15.000 log degil, 1 ozet log yaziyorum.
 -- "inserted" = o komutla eklenen satirlari tutan sanal tablo
 CREATE OR ALTER TRIGGER trg_FiyatGecmisi_Ekle
-ON FiyatGecmisi
-AFTER INSERT
+ON FiyatGecmisi                                -- hangi tabloyu dinliyor
+AFTER INSERT                                   -- ekleme basariyla bittikten SONRA calisir
 AS
 BEGIN
-    SET NOCOUNT ON;
+    SET NOCOUNT ON;                            -- trigger'in kendi "rows affected" mesaji cagirani karistirmasin
 
-    IF NOT EXISTS (SELECT 1 FROM inserted)   -- MERGE hic satir eklemediyse log yazmiyorum
+    IF NOT EXISTS (SELECT 1 FROM inserted)     -- MERGE hic satir eklemediyse log yazmiyorum
         RETURN;
 
-    INSERT INTO IslemLog (Mesaj)
-    SELECT LEFT(CONCAT(
-               N'FiyatGecmisi: ', COUNT(*), N' yeni fiyat eklendi (',
-               COUNT(DISTINCT i.HisseId), N' hisse, ',
-               CASE WHEN COUNT(DISTINCT i.HisseId) = 1 THEN MAX(h.Sembol) + N', ' ELSE N'' END,
-               MIN(i.Tarih), N' / ', MAX(i.Tarih), N')'), 200)
-    FROM inserted i
-    JOIN Hisse h ON h.HisseId = i.HisseId;
+    INSERT INTO IslemLog (Mesaj)               -- Hata NULL birakiliyor: bu bir basarili islem kaydi
+    SELECT LEFT(CONCAT(                        -- LEFT(...,200): Mesaj kolonu NVARCHAR(200)
+               N'FiyatGecmisi: ', COUNT(*), N' yeni fiyat eklendi (',              -- kac satir eklendi
+               COUNT(DISTINCT i.HisseId), N' hisse, ',                             -- kac farkli hisse
+               CASE WHEN COUNT(DISTINCT i.HisseId) = 1 THEN MAX(h.Sembol) + N', ' ELSE N'' END,   -- tek hisseyse adini yaz
+               MIN(i.Tarih), N' / ', MAX(i.Tarih), N')'), 200)                    -- tarih araligi
+    FROM inserted i                            -- bu komutla eklenen satirlar
+    JOIN Hisse h ON h.HisseId = i.HisseId;     -- sembolu almak icin
 END;
 GO
 

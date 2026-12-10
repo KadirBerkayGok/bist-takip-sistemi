@@ -9,34 +9,71 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/BistWeb.styles.css" asp-append-version="true" />
 </head>
-<body>
-    @{
-        var aktif = ViewContext.RouteData.Values["controller"]?.ToString();
-        string Sinif(string c) => "nav-link" + (aktif == c ? " active fw-semibold" : "");
-    }
-    <header>
-        <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+@{
+    bool musteriModu = Oturum.MusteriModu(Context);                          // menu ve renkler moda gore degisiyor
+    var aktif = ViewContext.RouteData.Values["controller"]?.ToString();      // hangi sayfadayiz (menude vurgulamak icin)
+    string Sinif(params string[] c) => "nav-link" + (c.Contains(aktif) ? " active" : "");
+}
+<body class="@(musteriModu ? "musteri-modu" : "yonetici-modu")">
+    <header class="sticky-top">
+        <nav class="navbar navbar-expand-lg navbar-dark ana-menu">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-controller="Home" asp-action="Index">BIST Takip</a>
+                @* logo: kucuk yukselen grafik ikonu *@
+                <a class="navbar-brand d-flex align-items-center gap-2" asp-controller="@(musteriModu ? "Musteri" : "Home")" asp-action="Index">
+                    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect width="24" height="24" rx="6" fill="#22c55e" />
+                        <polyline points="4,16 9,11 13,14 20,6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span>BIST<span class="text-success">Takip</span></span>
+                    @if (musteriModu)
+                    {
+                        <span class="badge bg-warning text-dark ms-1">Müşteri</span>
+                    }
+                </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
                         aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="collapse navbar-collapse" id="menu">
                     <ul class="navbar-nav me-auto">
-                        <li class="nav-item"><a class="@Sinif("CanliFiyat")" asp-controller="CanliFiyat" asp-action="Index">Canlı Fiyatlar</a></li>
-                        <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
-                        <li class="nav-item"><a class="@Sinif("PortfoyIslem")" asp-controller="PortfoyIslem" asp-action="Index">Portföy</a></li>
-                        <li class="nav-item"><a class="@Sinif("IzlemeListesi")" asp-controller="IzlemeListesi" asp-action="Index">İzleme Listesi</a></li>
-                        <li class="nav-item"><a class="@Sinif("Hisse")" asp-controller="Hisse" asp-action="Index">Hisseler</a></li>
-                        <li class="nav-item"><a class="@Sinif("Sektor")" asp-controller="Sektor" asp-action="Index">Sektörler</a></li>
-                        <li class="nav-item"><a class="@Sinif("Kullanici")" asp-controller="Kullanici" asp-action="Index">Kullanıcılar</a></li>
+                        @if (musteriModu)
+                        {
+                            @* musterinin gordugu menu *@
+                            <li class="nav-item"><a class="@Sinif("Musteri")" asp-controller="Musteri" asp-action="Index">Panelim</a></li>
+                            <li class="nav-item"><a class="@Sinif("CanliFiyat")" asp-controller="CanliFiyat" asp-action="Index">Piyasa</a></li>
+                            <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Musteri" asp-action="Islem">Al / Sat</a></li>
+                        }
+                        else
+                        {
+                            @* yoneticinin gordugu menu *@
+                            <li class="nav-item"><a class="@Sinif("Home")" asp-controller="Home" asp-action="Index">Panel</a></li>
+                            <li class="nav-item"><a class="@Sinif("CanliFiyat")" asp-controller="CanliFiyat" asp-action="Index">Canlı Fiyatlar</a></li>
+                            <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
+                            <li class="nav-item"><a class="@Sinif("PortfoyIslem")" asp-controller="PortfoyIslem" asp-action="Index">Portföyler</a></li>
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @(new[] { "Hisse", "Sektor", "Kullanici", "IzlemeListesi" }.Contains(aktif) ? "active" : "")"
+                                   href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Tanımlar</a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-controller="Hisse" asp-action="Index">Hisseler</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Sektor" asp-action="Index">Sektörler</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Kullanici" asp-action="Index">Kullanıcılar</a></li>
+                                    <li><a class="dropdown-item" asp-controller="IzlemeListesi" asp-action="Index">İzleme Listeleri</a></li>
+                                </ul>
+                            </li>
+                            <li class="nav-item"><a class="@Sinif("Log")" asp-controller="Log" asp-action="Index">Loglar</a></li>
+                        }
                     </ul>
+                    @* sag ust: mod anahtari (Views/Shared/Components/ModSecici) *@
+                    <vc:mod-secici />
                 </div>
             </div>
         </nav>
+        @* kayan fiyat seridi (Views/Shared/Components/KayanSerit) *@
+        <vc:kayan-serit />
     </header>
-    <div class="container">
+
+    <div class="container py-4">
         <main role="main" class="pb-3">
             <partial name="_Mesajlar" />
             @RenderBody()
@@ -44,9 +81,12 @@
     </div>
 
     <footer class="border-top footer text-muted">
-        <div class="container">
-            BIST Hisse Takip ve Al/Sat Sinyal Sistemi · Veritabanı Yönetim Sistemleri projesi ·
-            <a asp-controller="Home" asp-action="BaglantiTest">Bağlantı testi</a>
+        <div class="container d-flex justify-content-between">
+            <span>BIST Hisse Takip ve Al/Sat Sinyal Sistemi · Veritabanı Yönetim Sistemleri projesi</span>
+            @if (!musteriModu)
+            {
+                <a asp-controller="Home" asp-action="BaglantiTest">Bağlantı testi</a>
+            }
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

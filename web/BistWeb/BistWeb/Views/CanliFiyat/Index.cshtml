@@ -1,19 +1,32 @@
-@model List<AnlikFiyatSatiri>
+@model CanliFiyatSayfa
 @{
-    ViewData["Title"] = "Canlı Fiyatlar";
+    ViewData["Title"] = Model.MusteriModu ? "Piyasa" : "Canlı Fiyatlar";
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div>
-        <h1 class="h3 mb-1">Canlı Fiyatlar</h1>
-        <p class="text-muted small mb-0">
-            <code>AnlikFiyat</code> tablosu · <code>veri/canli_fiyat.py</code> çalışırken güncellenir · Yahoo verisi ~15 dk gecikmelidir.
-        </p>
+<section class="hero mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="canli-nokta"></span><span class="alt-yazi small">CANLI · <span id="sonYenileme">açıldı</span></span>
+            </div>
+            <h1 class="h3 mb-1">@ViewData["Title"]</h1>
+            <div class="alt-yazi small">Yahoo verisi ~15 dk gecikmelidir · tablo <strong id="geriSayim">30</strong> sn sonra yenilenecek</div>
+        </div>
+        @* piyasa ozeti: yukselen / dusen / sabit (tablo yenilenince javascript gunceller) *@
+        <div class="d-flex gap-4 text-center">
+            <div><div class="hero-etiket">Yükselen</div><div class="hero-sayi yesil-sayi" id="yukselenSayi">@Model.Yukselen</div></div>
+            <div><div class="hero-etiket">Düşen</div><div class="hero-sayi kirmizi-sayi" id="dusenSayi">@Model.Dusen</div></div>
+            <div><div class="hero-etiket">Sabit</div><div class="hero-sayi" id="sabitSayi">@Model.Sabit</div></div>
+        </div>
     </div>
-    <div class="text-end small text-muted">
-        Sayfa <strong id="geriSayim">30</strong> sn sonra yenilenecek<br />
-        <span id="sonYenileme"></span>
-    </div>
+</section>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <input type="search" id="ara" class="form-control" style="max-width:280px" placeholder="🔍 Sembol, şirket veya sektör ara" />
+    @if (Model.MusteriModu)
+    {
+        <button type="button" class="btn btn-outline-warning" id="sadeceIzlenen" aria-pressed="false">★ Sadece izlediklerim</button>
+    }
 </div>
 
 <div id="tabloAlani">
@@ -25,24 +38,58 @@
         // her 30 saniyede sadece tabloyu yeniden cekiyorum (tum sayfayi degil)
         const SURE = 30;
         let kalan = SURE;
-        const geriSayim = document.getElementById('geriSayim');
-        const sonYenileme = document.getElementById('sonYenileme');
+        const alan = document.getElementById('tabloAlani');
+        const ara = document.getElementById('ara');
+        const izlenenBtn = document.getElementById('sadeceIzlenen');
+        let sadeceIzlenen = false;
+
+        // arama kutusu ve "sadece izlediklerim" filtresi (sayfada, sunucuya gitmeden)
+        function filtrele() {
+            const q = ara.value.trim().toLocaleLowerCase('tr');
+            alan.querySelectorAll('tbody tr[data-ara]').forEach(tr => {
+                const eslesti = tr.dataset.ara.includes(q) && (!sadeceIzlenen || tr.dataset.izleniyor === '1');
+                tr.style.display = eslesti ? '' : 'none';
+            });
+        }
+        ara.addEventListener('input', filtrele);
+        izlenenBtn?.addEventListener('click', () => {
+            sadeceIzlenen = !sadeceIzlenen;
+            izlenenBtn.classList.toggle('btn-warning', sadeceIzlenen);
+            izlenenBtn.classList.toggle('btn-outline-warning', !sadeceIzlenen);
+            izlenenBtn.setAttribute('aria-pressed', sadeceIzlenen);
+            filtrele();
+        });
 
         async function yenile() {
+            // eski fiyatlari hatirla: yeni tabloda artan yesil, azalan kirmizi yanip sonsun
+            const eski = {};
+            alan.querySelectorAll('[data-fiyat]').forEach(td => eski[td.dataset.hisse] = parseFloat(td.dataset.fiyat));
             try {
                 const cevap = await fetch('@Url.Action("Tablo")', { cache: 'no-store' });
                 if (!cevap.ok) throw new Error(cevap.status);
-                document.getElementById('tabloAlani').innerHTML = await cevap.text();
-                sonYenileme.textContent = 'son yenileme: ' + new Date().toLocaleTimeString('tr-TR');
+                alan.innerHTML = await cevap.text();
+                alan.querySelectorAll('[data-fiyat]').forEach(td => {
+                    const once = eski[td.dataset.hisse], simdi = parseFloat(td.dataset.fiyat);
+                    if (once !== undefined && simdi !== once) td.closest('tr').classList.add(simdi > once ? 'artti' : 'azaldi');
+                });
+                // ozet sayilari guncelle
+                const ozet = alan.querySelector('[data-ozet]');
+                if (ozet) {
+                    document.getElementById('yukselenSayi').textContent = ozet.dataset.yukselen;
+                    document.getElementById('dusenSayi').textContent = ozet.dataset.dusen;
+                    document.getElementById('sabitSayi').textContent = ozet.dataset.sabit;
+                }
+                document.getElementById('sonYenileme').textContent = new Date().toLocaleTimeString('tr-TR');
+                filtrele();
             } catch (e) {
-                sonYenileme.textContent = 'yenileme başarısız, tekrar denenecek';
+                document.getElementById('sonYenileme').textContent = 'yenileme başarısız, tekrar denenecek';
             }
         }
 
         setInterval(() => {
             kalan--;
             if (kalan <= 0) { kalan = SURE; yenile(); }
-            geriSayim.textContent = kalan;
+            document.getElementById('geriSayim').textContent = kalan;
         }, 1000);
     </script>
 }

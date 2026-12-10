@@ -6,7 +6,9 @@ using static BistWeb.Veri.Veritabani;
 
 namespace BistWeb.Controllers
 {
-    // IzlemeListesi'nin anahtari birlesik: (KullaniciId, HisseId)
+    // IzlemeListesi (kullanici <-> hisse N-N iliski) icin CRUD.
+    // anahtar birlesik: (KullaniciId, HisseId) -> silme ve guncellemede iki deger de lazim
+    [YoneticiGerekli]
     public class IzlemeListesiController : Controller
     {
         private readonly Veritabani _db;
@@ -17,13 +19,13 @@ namespace BistWeb.Controllers
         {
             var liste = _db.Listele(@"
                 SELECT i.KullaniciId, i.HisseId, i.EklenmeTarihi, k.KullaniciAdi, h.Sembol, h.SirketAdi,
-                       COALESCE(a.SonFiyat, d.SonKapanis) AS SonFiyat,
+                       COALESCE(a.SonFiyat, d.SonKapanis) AS SonFiyat,         -- COALESCE: ilk NULL olmayan deger
                        d.SonSinyal
                 FROM IzlemeListesi i
-                JOIN Kullanici k ON k.KullaniciId = i.KullaniciId
-                JOIN Hisse h     ON h.HisseId = i.HisseId
-                LEFT JOIN AnlikFiyat a   ON a.HisseId = i.HisseId
-                LEFT JOIN vw_HisseDurum d ON d.HisseId = i.HisseId
+                JOIN Kullanici k ON k.KullaniciId = i.KullaniciId              -- n-n iliskinin bir tarafi
+                JOIN Hisse h     ON h.HisseId = i.HisseId                      -- diger tarafi
+                LEFT JOIN AnlikFiyat a    ON a.HisseId = i.HisseId             -- canli fiyat olmayabilir
+                LEFT JOIN vw_HisseDurum d ON d.HisseId = i.HisseId             -- son kapanis ve sinyal (view)
                 WHERE (@KullaniciId IS NULL OR i.KullaniciId = @KullaniciId)
                 ORDER BY k.KullaniciAdi, h.Sembol",
                 r => new IzlemeKaydi
@@ -57,12 +59,13 @@ namespace BistWeb.Controllers
             {
                 try
                 {
+                    // EklenmeTarihi DEFAULT GETDATE() ile doluyor
                     _db.Calistir("INSERT INTO IzlemeListesi (KullaniciId, HisseId) VALUES (@K, @H)",
                         P("@K", model.KullaniciId), P("@H", model.HisseId));
                     TempData["Basari"] = "Hisse izleme listesine eklendi.";
                     return RedirectToAction(nameof(Index), new { kullaniciId = model.KullaniciId });
                 }
-                catch (SqlException ex) when (ex.Number is 2627 or 2601)
+                catch (SqlException ex) when (ex.Number is 2627 or 2601)          // PK ihlali: ayni ikili zaten var
                 {
                     ModelState.AddModelError("", "Bu hisse zaten bu kullanıcının izleme listesinde.");
                 }
@@ -81,7 +84,7 @@ namespace BistWeb.Controllers
                 {
                     KullaniciId = (int)r["KullaniciId"],
                     HisseId = (int)r["HisseId"],
-                    EskiHisseId = (int)r["HisseId"],
+                    EskiHisseId = (int)r["HisseId"],                       // hangi satiri guncelleyecegimizi hatirla
                     EklenmeTarihi = (DateTime)r["EklenmeTarihi"],
                 },
                 P("@K", kullaniciId), P("@H", hisseId));
@@ -98,7 +101,7 @@ namespace BistWeb.Controllers
                 try
                 {
                     _db.Calistir(@"UPDATE IzlemeListesi SET HisseId = @YeniH, EklenmeTarihi = GETDATE()
-                                   WHERE KullaniciId = @K AND HisseId = @EskiH",
+                                   WHERE KullaniciId = @K AND HisseId = @EskiH",   // birlesik anahtarin iki parcasiyla buluyorum
                         P("@YeniH", model.HisseId), P("@K", model.KullaniciId), P("@EskiH", model.EskiHisseId));
                     TempData["Basari"] = "İzleme kaydı güncellendi.";
                     return RedirectToAction(nameof(Index), new { kullaniciId = model.KullaniciId });

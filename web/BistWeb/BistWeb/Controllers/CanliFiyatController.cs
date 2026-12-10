@@ -4,36 +4,27 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BistWeb.Controllers
 {
-    // AnlikFiyat tablosunu gosteren sayfa. tablo veri/canli_fiyat.py ile doluyor.
-    // sayfa her 30 saniyede tabloyu (Tablo action'i) yeniden cekiyor.
+    // AnlikFiyat tablosunu gosteren sayfa (yonetici ve musteri ikisi de gorur).
+    // tablo veri/canli_fiyat.py ile doluyor; sayfa her 30 saniyede tabloyu (Tablo action'i) yeniden cekiyor.
     public class CanliFiyatController : Controller
     {
-        private readonly Veritabani _db;
-        public CanliFiyatController(Veritabani db) => _db = db;
+        private readonly PiyasaSorgulari _piyasa;
+        public CanliFiyatController(PiyasaSorgulari piyasa) => _piyasa = piyasa;
 
-        public IActionResult Index() => View(Oku());
+        public IActionResult Index() => View(SayfaHazirla());                 // ilk acilista tum sayfa
 
-        public IActionResult Tablo() => PartialView("_Tablo", Oku());
+        public IActionResult Tablo() => PartialView("_Tablo", SayfaHazirla()); // 30 sn'de bir sadece tablo
 
-        // degisim yuzdesini tabloda tutmuyorum, sorguda hesapliyorum
-        private List<AnlikFiyatSatiri> Oku() => _db.Listele(@"
-            SELECT a.HisseId, h.Sembol, h.SirketAdi, s.SektorAdi, a.SonFiyat, a.OncekiKapanis,
-                   CAST((a.SonFiyat - a.OncekiKapanis) * 100.0 / NULLIF(a.OncekiKapanis, 0) AS DECIMAL(8,2)) AS DegisimYuzde,
-                   a.GuncellemeZamani
-            FROM AnlikFiyat a
-            JOIN Hisse h  ON h.HisseId = a.HisseId
-            JOIN Sektor s ON s.SektorId = h.SektorId
-            ORDER BY h.Sembol",
-            r => new AnlikFiyatSatiri
+        private CanliFiyatSayfa SayfaHazirla()
+        {
+            var sayfa = new CanliFiyatSayfa
             {
-                HisseId = (int)r["HisseId"],
-                Sembol = (string)r["Sembol"],
-                SirketAdi = (string)r["SirketAdi"],
-                SektorAdi = (string)r["SektorAdi"],
-                SonFiyat = (decimal)r["SonFiyat"],
-                OncekiKapanis = r.DecimalYaDaNull("OncekiKapanis"),
-                DegisimYuzde = r.DecimalYaDaNull("DegisimYuzde"),
-                GuncellemeZamani = (DateTime)r["GuncellemeZamani"],
-            });
+                Satirlar = _piyasa.CanliFiyatlar(sparklineIle: true),         // son 30 gunluk mini grafikle
+                MusteriModu = Oturum.MusteriModu(HttpContext),
+            };
+            if (sayfa.MusteriModu && Oturum.MusteriId(HttpContext) is int id)
+                sayfa.Izlenenler = _piyasa.Izlenenler(id);                    // yildizlar dolu / bos gorunsun
+            return sayfa;
+        }
     }
 }

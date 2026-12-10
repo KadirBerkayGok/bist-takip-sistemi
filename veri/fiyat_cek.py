@@ -36,21 +36,21 @@ CSV_YOLU = Path(__file__).with_name("fiyatlar.csv")
 
 def main() -> None:
     period = sys.argv[1] if len(sys.argv) > 1 else "2y"   # varsayilan 2 yillik veri
-    yahoo_kodlari = [s + ".IS" for s in SEMBOLLER]
+    yahoo_kodlari = [s + ".IS" for s in SEMBOLLER]        # THYAO -> THYAO.IS
 
     # tum hisseleri tek istekte cekiyorum, auto_adjust=False ile ham fiyatlari aliyorum
     veri = yf.download(
         yahoo_kodlari,
-        period=period,
-        interval="1d",
-        group_by="ticker",
-        auto_adjust=False,
-        progress=False,
-        threads=True,
+        period=period,           # ne kadar geriye gidilecek (2y = 2 yil)
+        interval="1d",           # gunluk mum
+        group_by="ticker",       # kolonlar hisse bazinda gruplansin: veri["THYAO.IS"]["Close"]
+        auto_adjust=False,       # temettu/bolunme duzeltmesi yapma, ham fiyat
+        progress=False,          # ilerleme cubugu basma
+        threads=True,            # hisseleri paralel indir (hizli)
     )
 
-    satir_sayisi = 0
-    with CSV_YOLU.open("w", newline="", encoding="utf-8") as f:
+    satir_sayisi = 0                                           # kac satir yazdigimizi sayiyorum
+    with CSV_YOLU.open("w", newline="", encoding="utf-8") as f:   # newline="": windows'ta bos satir olmasin
         yazici = csv.writer(f)
         # basliklar StagingFiyat tablosunun sutunlariyla ayni sirada
         yazici.writerow(["Sembol", "Tarih", "Acilis", "Yuksek", "Dusuk", "Kapanis", "Hacim"])
@@ -72,14 +72,14 @@ def main() -> None:
                 print(f"uyari: {kod} icin veri gelmedi")
                 continue
 
-            for tarih, r in df.iterrows():
+            for tarih, r in df.iterrows():                     # her gun bir satir
                 yazici.writerow([
-                    sembol,
-                    tarih.strftime("%Y-%m-%d"),
-                    round(float(r["Open"]), 4),
-                    round(float(r["High"]), 4),
-                    round(float(r["Low"]), 4),
-                    round(float(r["Close"]), 4),
+                    sembol,                                    # veritabanindaki gibi eksiz sembol
+                    tarih.strftime("%Y-%m-%d"),                # sql server'in sorunsuz okudugu tarih bicimi
+                    round(float(r["Open"]), 4),                # acilis
+                    round(float(r["High"]), 4),                # gun ici en yuksek
+                    round(float(r["Low"]), 4),                 # gun ici en dusuk
+                    round(float(r["Close"]), 4),               # kapanis
                     int(r["Volume"]) if r["Volume"] == r["Volume"] else "",   # NaN ise bos birakiyorum
                 ])
                 satir_sayisi += 1

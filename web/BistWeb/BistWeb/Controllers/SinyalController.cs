@@ -6,76 +6,63 @@ using static BistWeb.Veri.Veritabani;
 
 namespace BistWeb.Controllers
 {
-    // 04_sinyal.sql'deki view'lari gosteren sayfa + sp_GunlukYukleme'yi calistiran buton
+    // 04_sinyal.sql'deki view'lari gosteren sayfalar + sp_GunlukYukleme'yi calistiran buton.
+    // listeyi ve detayi musteri de gorur; "Veriyi Guncelle" sadece yoneticide.
     public class SinyalController : Controller
     {
         private readonly Veritabani _db;
-        public SinyalController(Veritabani db) => _db = db;
+        private readonly PortfoyServisi _portfoy;
+        private readonly PiyasaSorgulari _piyasa;
 
+        public SinyalController(Veritabani db, PortfoyServisi portfoy, PiyasaSorgulari piyasa)
+        {
+            _db = db;
+            _portfoy = portfoy;
+            _piyasa = piyasa;
+        }
+
+        // vw_HisseDurum'daki tum hisseler; trend'e gore filtrelenebilir
         public IActionResult Index(string? trend)
         {
             var durumlar = _db.Listele(@"
                 SELECT HisseId, Sembol, SirketAdi, SektorAdi, SonTarih, SonKapanis, SMA20, SMA50,
                        Trend, SonSinyal, SonSinyalTarihi
-                FROM vw_HisseDurum
-                WHERE (@Trend IS NULL OR Trend = @Trend)
-                ORDER BY SonSinyalTarihi DESC, Sembol",
-                r => new HisseDurum
-                {
-                    HisseId = (int)r["HisseId"],
-                    Sembol = (string)r["Sembol"],
-                    SirketAdi = (string)r["SirketAdi"],
-                    SektorAdi = (string)r["SektorAdi"],
-                    SonTarih = r.TarihYaDaNull("SonTarih"),
-                    SonKapanis = r.DecimalYaDaNull("SonKapanis"),
-                    SMA20 = r.DecimalYaDaNull("SMA20"),
-                    SMA50 = r.DecimalYaDaNull("SMA50"),
-                    Trend = (string)r["Trend"],
-                    SonSinyal = r.MetinYaDaNull("SonSinyal"),
-                    SonSinyalTarihi = r.TarihYaDaNull("SonSinyalTarihi"),
-                },
+                FROM vw_HisseDurum                                           -- 04_sinyal.sql'deki view
+                WHERE (@Trend IS NULL OR Trend = @Trend)                     -- YUKARI / ASAGI filtresi
+                ORDER BY SonSinyalTarihi DESC, Sembol",                      // en yeni sinyal ustte
+                DurumOku,
                 P("@Trend", string.IsNullOrEmpty(trend) ? null : trend));
 
             ViewBag.Trend = trend;
-            ViewBag.SonYukleme = _db.Getir(
-                "SELECT TOP 1 Zaman, Mesaj FROM IslemLog WHERE Mesaj LIKE N'sp_GunlukYukleme%' ORDER BY LogId DESC",
-                r => $"{Bicim.TarihSaat((DateTime)r["Zaman"])} - {(string)r["Mesaj"]}");
-            ViewBag.StagingSatir = Convert.ToInt32(_db.Deger("SELECT COUNT(*) FROM StagingFiyat"));
+            ViewBag.MusteriModu = Oturum.MusteriModu(HttpContext);
+            if (!ViewBag.MusteriModu)                                         // bu bilgiler sadece yoneticiye
+            {
+                ViewBag.SonYukleme = _db.Getir(
+                    "SELECT TOP 1 Zaman, Mesaj FROM IslemLog WHERE Mesaj LIKE N'sp_GunlukYukleme%' ORDER BY LogId DESC",
+                    r => $"{Bicim.TarihSaat((DateTime)r["Zaman"])} · {(string)r["Mesaj"]}");
+                ViewBag.StagingSatir = Convert.ToInt32(_db.Deger("SELECT COUNT(*) FROM StagingFiyat"));   // bekleyen ham veri
+            }
             return View(durumlar);
         }
 
         // tek hissenin grafigi ve sinyal gecmisi
-        // gun = islem gunu sayisi (126 ~ 6 ay)
-        public IActionResult Detay(int id, int gun = 126)
+        public IActionResult Detay(int id, int gun = 126)                     // gun = islem gunu (126 ~ 6 ay)
         {
-            gun = Math.Clamp(gun, 30, 750);
+            gun = Math.Clamp(gun, 30, 750);                                   // asiri degerleri sinirla
             var durum = _db.Getir(@"
                 SELECT HisseId, Sembol, SirketAdi, SektorAdi, SonTarih, SonKapanis, SMA20, SMA50,
                        Trend, SonSinyal, SonSinyalTarihi
                 FROM vw_HisseDurum WHERE HisseId = @Id",
-                r => new HisseDurum
-                {
-                    HisseId = (int)r["HisseId"],
-                    Sembol = (string)r["Sembol"],
-                    SirketAdi = (string)r["SirketAdi"],
-                    SektorAdi = (string)r["SektorAdi"],
-                    SonTarih = r.TarihYaDaNull("SonTarih"),
-                    SonKapanis = r.DecimalYaDaNull("SonKapanis"),
-                    SMA20 = r.DecimalYaDaNull("SMA20"),
-                    SMA50 = r.DecimalYaDaNull("SMA50"),
-                    Trend = (string)r["Trend"],
-                    SonSinyal = r.MetinYaDaNull("SonSinyal"),
-                    SonSinyalTarihi = r.TarihYaDaNull("SonSinyalTarihi"),
-                },
-                P("@Id", id));
+                DurumOku, P("@Id", id));
             if (durum is null) return NotFound();
 
-            // son N gunun kapanis + ortalamalari, sinyal olan gunleri isaretliyorum
+            // son N gunun kapanis + ortalamalari; sinyal olan gunleri LEFT JOIN ile isaretliyorum
             var noktalar = _db.Listele(@"
                 SELECT g.Tarih, g.Kapanis, g.SMA20, g.SMA50, s.SinyalTuru
-                FROM (SELECT TOP (@Gun) * FROM vw_TeknikGosterge WHERE HisseId = @Id ORDER BY Tarih DESC) g
+                FROM (SELECT TOP (@Gun) * FROM vw_TeknikGosterge
+                      WHERE HisseId = @Id ORDER BY Tarih DESC) g              -- en yeni N gun
                 LEFT JOIN Sinyal s ON s.HisseId = g.HisseId AND s.Tarih = g.Tarih
-                ORDER BY g.Tarih",
+                ORDER BY g.Tarih",                                            // grafik icin eskiden yeniye
                 r => new GrafikNoktasi
                 {
                     Tarih = (DateTime)r["Tarih"],
@@ -95,12 +82,28 @@ namespace BistWeb.Controllers
                 ORDER BY s.Tarih DESC",
                 SinyalOku, P("@Id", id));
 
+            var detay = new HisseDetay
+            {
+                Durum = durum,
+                Noktalar = noktalar,
+                Sinyaller = sinyaller,
+                Canli = _piyasa.CanliFiyatlar().FirstOrDefault(c => c.HisseId == id),   // canli fiyat kutusu icin
+            };
+
+            // musteri ise: bu hisseyi izliyor mu, elinde kac lot var
+            if (Oturum.MusteriModu(HttpContext) && Oturum.MusteriId(HttpContext) is int musteriId)
+            {
+                detay.Izleniyor = _piyasa.Izlenenler(musteriId).Contains(id);
+                detay.EldekiAdet = _portfoy.EldekiAdet(musteriId, id);
+            }
+
             ViewBag.Gun = gun;
-            return View(new HisseDetay { Durum = durum, Noktalar = noktalar, Sinyaller = sinyaller });
+            ViewBag.MusteriModu = Oturum.MusteriModu(HttpContext);
+            return View(detay);
         }
 
-        // "Veriyi Guncelle" butonu: stored procedure'u calistiriyorum
-        [HttpPost, ValidateAntiForgeryToken]
+        // "Veriyi Guncelle" butonu: stored procedure'u calistiriyorum (adim 26)
+        [HttpPost, ValidateAntiForgeryToken, YoneticiGerekli]
         public IActionResult Guncelle()
         {
             try
@@ -108,22 +111,39 @@ namespace BistWeb.Controllers
                 using var baglanti = _db.BaglantiAc();
                 using var komut = new SqlCommand("sp_GunlukYukleme", baglanti)
                 {
-                    CommandType = System.Data.CommandType.StoredProcedure,
-                    CommandTimeout = 120,
+                    CommandType = System.Data.CommandType.StoredProcedure,    // EXEC sp_GunlukYukleme
+                    CommandTimeout = 120,                                     // buyuk yuklemede 30 sn yetmeyebilir
                 };
-                using var r = komut.ExecuteReader();
+                using var r = komut.ExecuteReader();                          // prosedur ozet tablo donduruyor
                 if (r.Read())
                     TempData["Basari"] = $"Veri güncellendi: {r["EklenenFiyat"]} yeni fiyat, " +
                                          $"{r["GuncellenenFiyat"]} güncellenen fiyat, toplam {r["ToplamSinyal"]} sinyal.";
             }
             catch (SqlException ex)
             {
-                // prosedur hata olunca her seyi geri aliyor ve IslemLog'a yaziyor
+                // prosedur hata olunca her seyi ROLLBACK ediyor ve IslemLog'a yaziyor
                 TempData["Hata"] = "Güncelleme başarısız, işlem geri alındı: " + ex.Message;
             }
             return RedirectToAction(nameof(Index));
         }
 
+        // vw_HisseDurum satirini nesneye ceviriyor
+        private static HisseDurum DurumOku(SqlDataReader r) => new()
+        {
+            HisseId = (int)r["HisseId"],
+            Sembol = (string)r["Sembol"],
+            SirketAdi = (string)r["SirketAdi"],
+            SektorAdi = (string)r["SektorAdi"],
+            SonTarih = r.TarihYaDaNull("SonTarih"),
+            SonKapanis = r.DecimalYaDaNull("SonKapanis"),
+            SMA20 = r.DecimalYaDaNull("SMA20"),
+            SMA50 = r.DecimalYaDaNull("SMA50"),
+            Trend = (string)r["Trend"],
+            SonSinyal = r.MetinYaDaNull("SonSinyal"),
+            SonSinyalTarihi = r.TarihYaDaNull("SonSinyalTarihi"),
+        };
+
+        // diger sayfalar da (ana sayfa, musteri paneli) kullaniyor
         internal static SinyalSatiri SinyalOku(SqlDataReader r) => new()
         {
             HisseId = (int)r["HisseId"],

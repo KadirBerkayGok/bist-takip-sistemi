@@ -62,12 +62,19 @@ GO
 -- ---------------------------------------------------------------------
 -- 3. vw_HisseDurum : web sayfasinda gosterecegim ozet
 -- ---------------------------------------------------------------------
--- her hissenin son gunku kapanisi, ortalamalari, trendi ve en son sinyali
+-- her hissenin son gunku kapanisi, ortalamalari, trendi ve en son sinyali.
+-- NOT: ilk surumde bu view vw_TeknikGosterge ve vw_Sinyal'i dogrudan okuyordu.
+--      OUTER APPLY her hisse icin vw_Sinyal'i (yani tum window hesabini) bastan
+--      calistirdigi icin sorgu ~6.5 sn suruyordu. sp_GunlukYukleme bu hesaplari
+--      zaten TeknikGosterge ve Sinyal TABLOLARINA yaziyor; artik onlari okuyorum
+--      (indeksli tablolardan okumak ~20 ms).
 CREATE OR ALTER VIEW vw_HisseDurum
 AS
 WITH SonGun AS (
-    SELECT *, ROW_NUMBER() OVER (PARTITION BY HisseId ORDER BY Tarih DESC) AS rn
-    FROM vw_TeknikGosterge
+    SELECT f.HisseId, f.Tarih, f.Kapanis, t.SMA20, t.SMA50,
+           ROW_NUMBER() OVER (PARTITION BY f.HisseId ORDER BY f.Tarih DESC) AS rn   -- 1 = en son islem gunu
+    FROM FiyatGecmisi f
+    LEFT JOIN TeknikGosterge t ON t.HisseId = f.HisseId AND t.Tarih = f.Tarih        -- o gunun ortalamalari (ilk 19 gun yok)
 )
 SELECT
     h.HisseId,
@@ -89,7 +96,7 @@ JOIN Sektor s ON s.SektorId = h.SektorId
 LEFT JOIN SonGun g ON g.HisseId = h.HisseId AND g.rn = 1
 OUTER APPLY (                                  -- hissenin en son sinyalini aliyorum (yoksa NULL)
     SELECT TOP 1 sn.SinyalTuru, sn.Tarih
-    FROM vw_Sinyal sn
+    FROM Sinyal sn                             -- procedure'un doldurdugu tablo (UQ_Sinyal_HisseTarih indeksi kullaniliyor)
     WHERE sn.HisseId = h.HisseId
     ORDER BY sn.Tarih DESC
 ) son;

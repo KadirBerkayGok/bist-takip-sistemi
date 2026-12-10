@@ -7,7 +7,7 @@ namespace BistWeb.Veri
     // burada sadece baglanti acma / SqlCommand calistirma tekrarini topladim.
     public class Veritabani
     {
-        private readonly string _baglantiCumlesi;
+        private readonly string _baglantiCumlesi;                         // appsettings.json -> ConnectionStrings:Bist
 
         public Veritabani(IConfiguration config)
         {
@@ -17,8 +17,8 @@ namespace BistWeb.Veri
 
         public SqlConnection BaglantiAc()
         {
-            var baglanti = new SqlConnection(_baglantiCumlesi);
-            baglanti.Open();
+            var baglanti = new SqlConnection(_baglantiCumlesi);           // ado.net baglanti nesnesi
+            baglanti.Open();                                              // havuzdan (connection pool) hazir baglanti alir
             return baglanti;
         }
 
@@ -28,13 +28,13 @@ namespace BistWeb.Veri
         // SELECT -> liste
         public List<T> Listele<T>(string sql, Func<SqlDataReader, T> donustur, params SqlParameter[] parametreler)
         {
-            using var baglanti = BaglantiAc();
-            using var komut = new SqlCommand(sql, baglanti);
-            komut.Parameters.AddRange(parametreler);
-            using var okuyucu = komut.ExecuteReader();
+            using var baglanti = BaglantiAc();                            // using: metot bitince baglanti kapanir
+            using var komut = new SqlCommand(sql, baglanti);              // sql metni + baglanti
+            komut.Parameters.AddRange(parametreler);                      // @Id gibi parametreleri ekle (sql injection'a karsi)
+            using var okuyucu = komut.ExecuteReader();                    // sonucu satir satir okuyan nesne
             var liste = new List<T>();
-            while (okuyucu.Read())
-                liste.Add(donustur(okuyucu));
+            while (okuyucu.Read())                                        // sonraki satira gec, satir kalmadiysa false
+                liste.Add(donustur(okuyucu));                             // satiri nesneye ceviren fonksiyonu cagir
             return liste;
         }
 
@@ -48,7 +48,7 @@ namespace BistWeb.Veri
             using var baglanti = BaglantiAc();
             using var komut = new SqlCommand(sql, baglanti);
             komut.Parameters.AddRange(parametreler);
-            return komut.ExecuteNonQuery();
+            return komut.ExecuteNonQuery();                               // sonuc kumesi yok, sadece etkilenen satir sayisi
         }
 
         // tek deger donduren sorgular (COUNT, SCOPE_IDENTITY ...)
@@ -57,13 +57,14 @@ namespace BistWeb.Veri
             using var baglanti = BaglantiAc();
             using var komut = new SqlCommand(sql, baglanti);
             komut.Parameters.AddRange(parametreler);
-            var sonuc = komut.ExecuteScalar();
-            return sonuc == DBNull.Value ? null : sonuc;
+            var sonuc = komut.ExecuteScalar();                            // ilk satirin ilk kolonu
+            return sonuc == DBNull.Value ? null : sonuc;                  // sql NULL -> c# null
         }
 
         // sql server hata numaralarini kullaniciya anlasilir mesaja ceviriyorum
         public static string HataMesaji(SqlException ex) => ex.Number switch
         {
+            // 547: FOREIGN KEY / CHECK ihlali, 2601-2627: UNIQUE / PRIMARY KEY ihlali
             547 => "Bu işlem bir kısıta takıldı (bağlı kayıt var ya da değer geçersiz). " + ex.Message,
             2601 or 2627 => "Bu değer zaten kayıtlı, aynısı tekrar eklenemez.",
             _ => "Veritabanı hatası: " + ex.Message,

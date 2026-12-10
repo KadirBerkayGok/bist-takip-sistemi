@@ -1,0 +1,42 @@
+@model List<Kullanici>
+@{
+    bool musteriModu = ViewBag.MusteriModu;                       // su an hangi moddayiz
+    int? musteriId = ViewBag.MusteriId;                           // musteri modunda secili musteri
+    var secili = Model.FirstOrDefault(m => m.KullaniciId == musteriId);
+}
+
+@* sag ustteki mod anahtari: iki buton (Yonetici / Musteri) + musteri secimi *@
+<div class="d-flex align-items-center gap-2 mod-secici">
+    <form asp-controller="Mod" asp-action="Degistir" method="post" class="btn-group btn-group-sm" role="group" aria-label="Görünüm modu">
+        <button type="submit" name="mod" value="yonetici"
+                class="btn @(musteriModu ? "btn-outline-light" : "btn-light fw-semibold")">🛠️ Yönetici</button>
+        <button type="submit" name="mod" value="musteri"
+                class="btn @(musteriModu ? "btn-warning fw-semibold" : "btn-outline-light")">👤 Müşteri</button>
+    </form>
+
+    @if (musteriModu)
+    {
+        @* musteri modundayken: hangi musteri olarak gezdigimizi secmek icin acilir menu *@
+        <div class="dropdown">
+            <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                @(secili?.KullaniciAdi ?? "Müşteri seç")
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow">
+                <li><h6 class="dropdown-header">Hangi müşteri olarak gezilsin?</h6></li>
+                @foreach (var m in Model)
+                {
+                    <li>
+                        <form asp-controller="Mod" asp-action="Degistir" method="post">
+                            <input type="hidden" name="mod" value="musteri" />
+                            <input type="hidden" name="kullaniciId" value="@m.KullaniciId" />
+                            <button type="submit" class="dropdown-item d-flex justify-content-between gap-3 @(m.KullaniciId == musteriId ? "active" : "")">
+                                <span>@m.KullaniciAdi</span>
+                                <span class="small opacity-75">@Bicim.Para(m.Bakiye)</span>
+                            </button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>

@@ -44,8 +44,37 @@
         <div class="text-muted">@d.SektorAdi</div>
     </div>
     <div class="text-end">
-        <div class="kart-sayi">@Bicim.Fiyat(d.SonKapanis) ₺</div>
-        <div class="small text-muted">@Bicim.Tarih(d.SonTarih) kapanışı</div>
+        @if (Model.Canli is { } c)
+        {
+            @* canli fiyat varsa onu buyuk goster, yanina gunluk degisim *@
+            <div class="d-flex align-items-center justify-content-end gap-2">
+                <span class="canli-nokta"></span>
+                <span class="kart-sayi">@Bicim.Fiyat(c.SonFiyat) ₺</span>
+                <span class="@Bicim.DegisimSinifi(c.DegisimYuzde)">@Bicim.OkluYuzde(c.DegisimYuzde)</span>
+            </div>
+            <div class="small text-muted">canlı · @Bicim.TarihSaat(c.GuncellemeZamani) · son kapanış @Bicim.Fiyat(d.SonKapanis)</div>
+        }
+        else
+        {
+            <div class="kart-sayi">@Bicim.Fiyat(d.SonKapanis) ₺</div>
+            <div class="small text-muted">@Bicim.Tarih(d.SonTarih) kapanışı</div>
+        }
+        @if (ViewBag.MusteriModu == true)
+        {
+            @* musteri: izleme listesi ve al/sat kisayollari *@
+            <div class="d-flex justify-content-end gap-2 mt-2">
+                <form asp-controller="Musteri" asp-action="IzlemeDegistir" method="post">
+                    <input type="hidden" name="hisseId" value="@d.HisseId" />
+                    <input type="hidden" name="donus" value="@(Context.Request.Path + Context.Request.QueryString)" />
+                    <button type="submit" class="btn btn-sm btn-outline-warning">@(Model.Izleniyor ? "★ İzleniyor" : "☆ İzle")</button>
+                </form>
+                <a asp-controller="Musteri" asp-action="Islem" asp-route-hisseId="@d.HisseId" asp-route-tur="ALIS" class="btn btn-sm btn-al">Al</a>
+                @if (Model.EldekiAdet > 0)
+                {
+                    <a asp-controller="Musteri" asp-action="Islem" asp-route-hisseId="@d.HisseId" asp-route-tur="SATIS" class="btn btn-sm btn-sat">Sat (@Model.EldekiAdet lot)</a>
+                }
+            </div>
+        }
     </div>
 </div>
 

@@ -1,32 +1,87 @@
-@model List<AnlikFiyatSatiri>
+@model CanliFiyatSayfa
+@{
+    var donus = Url.Action("Index", "CanliFiyat");                     // yildiz butonundan sonra bu sayfaya don
+}
 
-<table class="table table-hover bg-white align-middle yanip-son">
-    <thead>
-        <tr>
-            <th>Hisse</th><th>Sektör</th><th class="sayi">Son fiyat</th><th class="sayi">Önceki kapanış</th>
-            <th class="sayi">Değişim</th><th>Güncelleme</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var f in Model)
-        {
-            <tr>
-                <td>
-                    <a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@f.HisseId" class="fw-semibold">@f.Sembol</a>
-                    <div class="small text-muted">@f.SirketAdi</div>
-                </td>
-                <td>@f.SektorAdi</td>
-                <td class="sayi fw-semibold">@Bicim.Fiyat(f.SonFiyat)</td>
-                <td class="sayi">@Bicim.Fiyat(f.OncekiKapanis)</td>
-                <td class="sayi @Bicim.RenkSinifi(f.DegisimYuzde)">@Bicim.Yuzde(f.DegisimYuzde)</td>
-                <td class="small text-muted">@Bicim.TarihSaat(f.GuncellemeZamani)</td>
-            </tr>
-        }
-        @if (Model.Count == 0)
-        {
-            <tr><td colspan="6" class="text-muted">
-                AnlikFiyat tablosu boş. <code>python veri/canli_fiyat.py</code> scriptini çalıştırın.
-            </td></tr>
-        }
-    </tbody>
-</table>
+@* javascript ozet sayilarini buradan okuyor *@
+<span hidden data-ozet data-yukselen="@Model.Yukselen" data-dusen="@Model.Dusen" data-sabit="@Model.Sabit"></span>
+
+<div class="tablo-kart">
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    @if (Model.MusteriModu) { <th style="width:36px"></th> }
+                    <th>Hisse</th>
+                    <th class="d-none d-md-table-cell">Sektör</th>
+                    <th class="d-none d-lg-table-cell">Son 30 gün</th>
+                    <th class="sayi">Son fiyat</th>
+                    <th class="sayi d-none d-md-table-cell">Önceki kapanış</th>
+                    <th class="text-center">Değişim</th>
+                    <th class="text-center">Sinyal</th>
+                    @if (Model.MusteriModu) { <th></th> }
+                    else { <th class="d-none d-lg-table-cell">Güncelleme</th> }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var f in Model.Satirlar)
+                {
+                    bool izleniyor = Model.Izlenenler.Contains(f.HisseId);
+                    <tr data-ara="@($"{f.Sembol} {f.SirketAdi} {f.SektorAdi}".ToLower(new System.Globalization.CultureInfo("tr-TR")))"
+                        data-izleniyor="@(izleniyor ? "1" : "0")">
+                        @if (Model.MusteriModu)
+                        {
+                            @* musteri: yildiza basinca izleme listesine ekle / cikar *@
+                            <td>
+                                <form asp-controller="Musteri" asp-action="IzlemeDegistir" method="post">
+                                    <input type="hidden" name="hisseId" value="@f.HisseId" />
+                                    <input type="hidden" name="donus" value="@donus" />
+                                    <button type="submit" class="yildiz @(izleniyor ? "dolu" : "")"
+                                            title="@(izleniyor ? "İzleme listemden çıkar" : "İzleme listeme ekle")"
+                                            aria-label="@f.Sembol @(izleniyor ? "izleme listemden çıkar" : "izleme listeme ekle")">@(izleniyor ? "★" : "☆")</button>
+                                </form>
+                            </td>
+                        }
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="sembol-kutusu d-none d-sm-inline-grid">@f.Sembol[..Math.Min(4, f.Sembol.Length)]</span>
+                                <div>
+                                    <a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@f.HisseId" class="fw-semibold">@f.Sembol</a>
+                                    <div class="small text-muted">@f.SirketAdi</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="d-none d-md-table-cell text-muted">@f.SektorAdi</td>
+                        <td class="d-none d-lg-table-cell">@Grafik.Sparkline(f.SonKapanislar)</td>
+                        <td class="sayi fw-semibold fs-6" data-hisse="@f.HisseId"
+                            data-fiyat="@f.SonFiyat.ToString(System.Globalization.CultureInfo.InvariantCulture)">@Bicim.Fiyat(f.SonFiyat)</td>
+                        <td class="sayi d-none d-md-table-cell text-muted">@Bicim.Fiyat(f.OncekiKapanis)</td>
+                        <td class="text-center"><span class="@Bicim.DegisimSinifi(f.DegisimYuzde)">@Bicim.OkluYuzde(f.DegisimYuzde)</span></td>
+                        <td class="text-center">
+                            @if (f.SonSinyal is not null)
+                            {
+                                <span class="badge @(f.SonSinyal == "AL" ? "rozet-al" : "rozet-sat")">@f.SonSinyal</span>
+                            }
+                        </td>
+                        @if (Model.MusteriModu)
+                        {
+                            <td class="text-end text-nowrap">
+                                <a asp-controller="Musteri" asp-action="Islem" asp-route-hisseId="@f.HisseId" asp-route-tur="ALIS" class="btn btn-sm btn-al">Al</a>
+                                <a asp-controller="Musteri" asp-action="Islem" asp-route-hisseId="@f.HisseId" asp-route-tur="SATIS" class="btn btn-sm btn-sat">Sat</a>
+                            </td>
+                        }
+                        else
+                        {
+                            <td class="d-none d-lg-table-cell small text-muted">@Bicim.TarihSaat(f.GuncellemeZamani)</td>
+                        }
+                    </tr>
+                }
+                @if (Model.Satirlar.Count == 0)
+                {
+                    <tr><td colspan="9"><div class="bos-durum"><div class="ikon">📡</div>
+                        AnlikFiyat tablosu boş. <code>python veri/canli_fiyat.py</code> scriptini çalıştırın.</div></td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

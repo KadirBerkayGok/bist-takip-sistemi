@@ -11,7 +11,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
-builder.Services.AddSingleton<Veritabani>();   // baglanti yardimcisi (EF yok)
+builder.Services.AddSingleton<Veritabani>();        // baglanti yardimcisi (EF yok)
+builder.Services.AddSingleton<PortfoyServisi>();    // alim / satim transaction'lari (yonetici + musteri ortak)
+builder.Services.AddSingleton<PiyasaSorgulari>();   // canli fiyat ve izleme sorgulari (birden fazla sayfa kullaniyor)
 
 var app = builder.Build();
 

@@ -1,0 +1,85 @@
+@model MusteriIslemFormu
+@{
+    ViewData["Title"] = "Al / Sat";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <a asp-action="Index" class="small">← Panelim</a>
+        <h1 class="h3 mb-3">Hisse al / sat</h1>
+
+        <form asp-action="Islem" method="post" class="card">
+            <div class="card-body">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 mb-3"></div>
+
+                @* islem turu: buyuk iki buton *@
+                <div class="btn-group w-100 mb-3" role="group" aria-label="İşlem türü">
+                    <input type="radio" class="btn-check" asp-for="Islem.IslemTuru" value="ALIS" id="turAlis" />
+                    <label class="btn btn-outline-success py-2 fw-semibold" for="turAlis">ALIŞ</label>
+                    <input type="radio" class="btn-check" asp-for="Islem.IslemTuru" value="SATIS" id="turSatis" />
+                    <label class="btn btn-outline-danger py-2 fw-semibold" for="turSatis">SATIŞ</label>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Islem.HisseId" class="form-label">Hisse</label>
+                    <select asp-for="Islem.HisseId" asp-items="ViewBag.Hisseler" class="form-select" id="hisseSecimi">
+                        <option value="0">Seçin…</option>
+                    </select>
+                    <span asp-validation-for="Islem.HisseId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Islem.Adet" class="form-label">Adet (lot)</label>
+                    <input asp-for="Islem.Adet" class="form-control form-control-lg" type="number" min="1" step="1" id="adet" />
+                    <span asp-validation-for="Islem.Adet" class="text-danger small"></span>
+                </div>
+
+                @* bilgi kutulari: guncel fiyat, bakiye, elde adet, tutar (javascript dolduruyor) *@
+                <div class="row g-2 text-center mb-3">
+                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Fiyat</div><div class="fw-semibold" id="fiyatYazi">@(Model.Islem.Fiyat > 0 ? Bicim.Fiyat(Model.Islem.Fiyat) : "-")</div></div></div>
+                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Tutar</div><div class="fw-semibold" id="tutar">-</div></div></div>
+                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Nakit</div><div class="fw-semibold">@Bicim.Para(Model.Bakiye)</div></div></div>
+                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Eldeki</div><div class="fw-semibold" id="eldeki">@Model.EldekiAdet lot</div></div></div>
+                </div>
+                <p class="small text-muted">İşlem, hissenin güncel piyasa fiyatından yapılır. Alışta tutar bakiyenizden düşer, satışta bakiyenize eklenir.</p>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100" id="gonder">Onayla</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // hisse degisince guncel fiyati ve eldeki adedi sunucudan aliyorum, tutari hesapliyorum
+        const hisse = document.getElementById('hisseSecimi');
+        const adet = document.getElementById('adet');
+        const fiyatYazi = document.getElementById('fiyatYazi');
+        const tutar = document.getElementById('tutar');
+        const eldeki = document.getElementById('eldeki');
+        const gonder = document.getElementById('gonder');
+        const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+        let fiyat = @(Model.Islem.Fiyat.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        function hesapla() {
+            const t = fiyat * (parseInt(adet.value) || 0);
+            tutar.textContent = t > 0 ? tl.format(t) : '-';
+            const satis = document.getElementById('turSatis').checked;
+            gonder.textContent = satis ? 'Satışı onayla' : 'Alışı onayla';
+            gonder.className = 'btn btn-lg w-100 ' + (satis ? 'btn-sat' : 'btn-al');
+        }
+
+        hisse.addEventListener('change', async () => {
+            if (hisse.value === '0') return;
+            const veri = await (await fetch('@Url.Action("HisseBilgi")?hisseId=' + hisse.value)).json();
+            fiyat = veri.fiyat || 0;
+            fiyatYazi.textContent = fiyat ? tl.format(fiyat) : '-';
+            eldeki.textContent = veri.eldeki + ' lot';
+            hesapla();
+        });
+        adet.addEventListener('input', hesapla);
+        document.querySelectorAll('input[name="Islem.IslemTuru"]').forEach(r => r.addEventListener('change', hesapla));
+        hesapla();
+    </script>
+}

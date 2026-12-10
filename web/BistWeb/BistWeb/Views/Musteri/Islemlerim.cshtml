@@ -1,0 +1,45 @@
+@model List<PortfoyIslem>
+@{
+    ViewData["Title"] = "İşlem Geçmişim";
+    var k = (Kullanici)ViewBag.Kullanici;
+    decimal toplamAlis = Model.Where(p => p.IslemTuru == "ALIS").Sum(p => p.Tutar);    // tum alislarin tutari
+    decimal toplamSatis = Model.Where(p => p.IslemTuru == "SATIS").Sum(p => p.Tutar);  // tum satislarin tutari
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <a asp-action="Index" class="small">← Panelim</a>
+        <h1 class="h3 mb-0">İşlem geçmişim</h1>
+        <div class="text-muted small">@k.KullaniciAdi · @Model.Count işlem</div>
+    </div>
+    <a asp-action="Islem" class="btn btn-primary">+ Yeni işlem</a>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card card-body"><div class="small text-muted">Toplam alış</div><div class="kart-sayi text-success">@Bicim.Para(toplamAlis)</div></div></div>
+    <div class="col-md-4"><div class="card card-body"><div class="small text-muted">Toplam satış</div><div class="kart-sayi text-danger">@Bicim.Para(toplamSatis)</div></div></div>
+    <div class="col-md-4"><div class="card card-body"><div class="small text-muted">Güncel nakit</div><div class="kart-sayi">@Bicim.Para(k.Bakiye)</div></div></div>
+</div>
+
+<div class="tablo-kart">
+    <table class="table align-middle">
+        <thead><tr><th>Zaman</th><th>Hisse</th><th>Tür</th><th class="sayi">Adet</th><th class="sayi">Fiyat</th><th class="sayi">Tutar</th></tr></thead>
+        <tbody>
+            @foreach (var p in Model)
+            {
+                <tr>
+                    <td class="text-muted">@Bicim.TarihSaat(p.IslemZamani)</td>
+                    <td><a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@p.HisseId" class="fw-semibold">@p.Sembol</a></td>
+                    <td><span class="badge @(p.IslemTuru == "ALIS" ? "rozet-al" : "rozet-sat")">@(p.IslemTuru == "ALIS" ? "ALIŞ" : "SATIŞ")</span></td>
+                    <td class="sayi">@Bicim.Sayi(p.Adet)</td>
+                    <td class="sayi">@Bicim.Fiyat(p.Fiyat)</td>
+                    <td class="sayi fw-semibold">@Bicim.Para(p.Tutar)</td>
+                </tr>
+            }
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="6"><div class="bos-durum"><div class="ikon">🧾</div>Henüz işlem yok.</div></td></tr>
+            }
+        </tbody>
+    </table>
+</div>

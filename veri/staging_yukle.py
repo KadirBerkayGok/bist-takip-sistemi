@@ -27,11 +27,12 @@ def bos_ise_none(deger: str):
 
 
 def main() -> None:
+    # arguman verilmediyse scriptin yanindaki fiyatlar.csv
     csv_yolu = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("fiyatlar.csv")
 
     with csv_yolu.open(encoding="utf-8") as f:
-        okuyucu = csv.DictReader(f)
-        satirlar = [
+        okuyucu = csv.DictReader(f)                    # ilk satirdaki basliklari anahtar olarak kullanir
+        satirlar = [                                   # her csv satiri -> INSERT'e gidecek bir demet (tuple)
             (
                 r["Sembol"], r["Tarih"],
                 bos_ise_none(r["Acilis"]), bos_ise_none(r["Yuksek"]),
@@ -41,9 +42,9 @@ def main() -> None:
             for r in okuyucu
         ]
 
-    baglanti = pyodbc.connect(BAGLANTI, autocommit=False)
+    baglanti = pyodbc.connect(BAGLANTI, autocommit=False)   # commit'i elle yapiyorum (transaction)
     try:
-        cur = baglanti.cursor()
+        cur = baglanti.cursor()                    # sql calistiran nesne
         cur.fast_executemany = True   # binlerce satiri tek seferde gonderiyor
         cur.execute("DELETE FROM StagingFiyat;")   # onceki yuklemeden kalanlari temizliyorum
         cur.executemany(

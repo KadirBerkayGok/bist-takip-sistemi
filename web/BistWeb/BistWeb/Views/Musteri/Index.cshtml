@@ -1,0 +1,170 @@
+@model MusteriPanel
+@{
+    ViewData["Title"] = "Panelim";
+    var k = Model.Kullanici;
+    var donus = Context.Request.Path + Context.Request.QueryString;      // yildiz butonundan sonra bu sayfaya geri don
+}
+
+@* ---------- ust bant: hos geldin + varlik ozeti ---------- *@
+<section class="hero mb-4">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-4">
+            <div class="alt-yazi small mb-1">Hoş geldin 👋</div>
+            <h1 class="h3 mb-1">@k.KullaniciAdi</h1>
+            <div class="alt-yazi small">@k.Eposta · üye: @Bicim.Tarih(k.KayitTarihi)</div>
+        </div>
+        <div class="col-lg-8">
+            <div class="row text-center g-3">
+                <div class="col-6 col-md-3">
+                    <div class="hero-etiket">Toplam varlık</div>
+                    <div class="hero-sayi para">@Bicim.Para(Model.ToplamVarlik)</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="hero-etiket">Nakit</div>
+                    <div class="hero-sayi para">@Bicim.Para(k.Bakiye)</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="hero-etiket">Hisseler</div>
+                    <div class="hero-sayi para">@Bicim.Para(Model.PortfoyDegeri)</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="hero-etiket">Kâr / zarar</div>
+                    <div class="hero-sayi para" style="color:@(Model.ToplamKarZarar >= 0 ? "#4ade80" : "#f87171")">
+                        @(Model.ToplamKarZarar > 0 ? "+" : "")@Bicim.Para(Model.ToplamKarZarar)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="mt-3 d-flex gap-2">
+        <a asp-action="Islem" asp-route-tur="ALIS" class="btn btn-al">+ Hisse al</a>
+        <a asp-action="Islem" asp-route-tur="SATIS" class="btn btn-light">Hisse sat</a>
+        <a asp-controller="CanliFiyat" asp-action="Index" class="btn btn-outline-light">Piyasaya göz at</a>
+    </div>
+</section>
+
+<div class="row g-4">
+    @* ---------- portfoyum ---------- *@
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="kart-baslik">💼 Portföyüm</div>
+                    <a asp-action="Islemlerim" class="small">İşlem geçmişi →</a>
+                </div>
+                @if (Model.Varliklar.Count == 0)
+                {
+                    <div class="bos-durum"><div class="ikon">💼</div>Henüz hisseniz yok. Piyasadan bir hisse seçip alım yapabilirsiniz.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table align-middle">
+                            <thead><tr><th>Hisse</th><th class="sayi">Adet</th><th class="sayi">Maliyet</th><th class="sayi">Güncel</th><th class="sayi">Değer</th><th class="sayi">K/Z</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var v in Model.Varliklar)
+                                {
+                                    <tr>
+                                        <td><a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@v.HisseId" class="fw-semibold">@v.Sembol</a></td>
+                                        <td class="sayi">@Bicim.Sayi(v.NetAdet)</td>
+                                        <td class="sayi">@Bicim.Fiyat(v.OrtalamaMaliyet)</td>
+                                        <td class="sayi">@Bicim.Fiyat(v.GuncelFiyat)</td>
+                                        <td class="sayi">@Bicim.Para(v.GuncelDeger)</td>
+                                        <td class="sayi">
+                                            <div class="@Bicim.RenkSinifi(v.KarZarar) fw-semibold">@Bicim.Para(v.KarZarar)</div>
+                                            <span class="@Bicim.DegisimSinifi(v.KarZararYuzde)">@Bicim.Yuzde(v.KarZararYuzde)</span>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <a asp-action="Islem" asp-route-hisseId="@v.HisseId" asp-route-tur="ALIS" class="btn btn-sm btn-al">Al</a>
+                                            <a asp-action="Islem" asp-route-hisseId="@v.HisseId" asp-route-tur="SATIS" class="btn btn-sm btn-sat">Sat</a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* ---------- son islemlerim ---------- *@
+        <div class="card">
+            <div class="card-body">
+                <div class="kart-baslik mb-3">🧾 Son işlemlerim</div>
+                @foreach (var p in Model.SonIslemler)
+                {
+                    <div class="d-flex align-items-center gap-2 py-2 border-bottom">
+                        <span class="badge @(p.IslemTuru == "ALIS" ? "rozet-al" : "rozet-sat")">@(p.IslemTuru == "ALIS" ? "ALIŞ" : "SATIŞ")</span>
+                        <span class="fw-semibold">@p.Sembol</span>
+                        <span class="text-muted small">@p.Adet lot × @Bicim.Fiyat(p.Fiyat)</span>
+                        <span class="ms-auto sayi">@Bicim.Para(p.Tutar)</span>
+                        <span class="text-muted small text-nowrap">@Bicim.Tarih(p.IslemZamani)</span>
+                    </div>
+                }
+                @if (Model.SonIslemler.Count == 0)
+                {
+                    <div class="text-muted">Henüz işlem yok.</div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        @* ---------- izleme listem ---------- *@
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="kart-baslik">⭐ İzleme listem</div>
+                    <a asp-controller="CanliFiyat" asp-action="Index" class="small">+ Hisse ekle</a>
+                </div>
+                @foreach (var i in Model.Izlenenler)
+                {
+                    <div class="d-flex align-items-center gap-2 py-2 border-bottom">
+                        <form asp-action="IzlemeDegistir" method="post">
+                            <input type="hidden" name="hisseId" value="@i.HisseId" />
+                            <input type="hidden" name="donus" value="@donus" />
+                            <button type="submit" class="yildiz dolu" title="İzleme listemden çıkar" aria-label="@i.Sembol izleme listemden çıkar">★</button>
+                        </form>
+                        <div class="flex-grow-1">
+                            <a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@i.HisseId" class="fw-semibold">@i.Sembol</a>
+                            @if (i.SonSinyal is not null)
+                            {
+                                <span class="badge @(i.SonSinyal == "AL" ? "rozet-al" : "rozet-sat") ms-1" title="@Bicim.Tarih(i.SonSinyalTarihi)">@i.SonSinyal</span>
+                            }
+                            <div class="small text-muted">@i.SirketAdi</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="sayi fw-semibold">@Bicim.Fiyat(i.SonFiyat)</div>
+                            <span class="@Bicim.DegisimSinifi(i.DegisimYuzde)">@Bicim.OkluYuzde(i.DegisimYuzde)</span>
+                        </div>
+                    </div>
+                }
+                @if (Model.Izlenenler.Count == 0)
+                {
+                    <div class="bos-durum"><div class="ikon">⭐</div>İzleme listeniz boş. Piyasa sayfasında yıldıza basarak ekleyebilirsiniz.</div>
+                }
+            </div>
+        </div>
+
+        @* ---------- hisselerimin sinyalleri ---------- *@
+        <div class="card">
+            <div class="card-body">
+                <div class="kart-baslik mb-1">📣 Hisselerimin sinyalleri</div>
+                <div class="small text-muted mb-3">İzlediğiniz ve işlem yaptığınız hisselerde üretilen son AL / SAT sinyalleri</div>
+                @foreach (var s in Model.IzlenenSinyaller)
+                {
+                    <div class="d-flex align-items-center gap-2 py-2 border-bottom">
+                        <span class="badge @(s.SinyalTuru == "AL" ? "rozet-al" : "rozet-sat")">@s.SinyalTuru</span>
+                        <a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@s.HisseId" class="fw-semibold">@s.Sembol</a>
+                        <span class="ms-auto text-muted small">@Bicim.Tarih(s.Tarih)</span>
+                        <span class="sayi" style="min-width:64px">@Bicim.Fiyat(s.Kapanis)</span>
+                    </div>
+                }
+                @if (Model.IzlenenSinyaller.Count == 0)
+                {
+                    <div class="text-muted">Henüz sinyal yok.</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

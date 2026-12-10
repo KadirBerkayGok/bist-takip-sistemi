@@ -1,0 +1,59 @@
+@model LogSayfa
+@{
+    ViewData["Title"] = "İşlem Logları";
+    int islemSayisi = Model.ToplamSayi - Model.HataSayisi;   // hatasiz kayit sayisi
+}
+
+<div class="sayfa-baslik d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">İşlem Logları</h1>
+        <div class="text-muted small"><code>IslemLog</code> tablosu · trigger, stored procedure ve Python scriptleri buraya yazar</div>
+    </div>
+</div>
+
+@* sekmeler: hepsi / basarili islemler / hatalar *@
+<ul class="nav nav-pills mb-3 gap-2">
+    <li class="nav-item">
+        <a class="nav-link @(Model.Tur == "hepsi" ? "active" : "")" asp-route-tur="hepsi">Hepsi <span class="badge bg-secondary ms-1">@Model.ToplamSayi</span></a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.Tur == "islem" ? "active bg-success" : "text-success")" asp-route-tur="islem">✅ İşlemler <span class="badge bg-success ms-1">@islemSayisi</span></a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link @(Model.Tur == "hata" ? "active bg-danger" : "text-danger")" asp-route-tur="hata">⚠️ Hatalar <span class="badge bg-danger ms-1">@Model.HataSayisi</span></a>
+    </li>
+</ul>
+
+<div class="card">
+    <div class="card-body">
+        @foreach (var l in Model.Kayitlar)
+        {
+            <div class="log-satir @(l.HataMi ? "hata" : "") ps-3 py-2 mb-2 rounded-end d-flex gap-3">
+                <div class="text-muted small text-nowrap" style="min-width:150px">
+                    #@l.LogId<br />@Bicim.TarihSaat(l.Zaman)
+                </div>
+                <div class="flex-grow-1">
+                    <div class="@(l.HataMi ? "fw-semibold" : "")">@l.Mesaj</div>
+                    @if (l.HataMi)
+                    {
+                        <div class="log-hata-metni mt-1">@l.Hata</div>
+                    }
+                </div>
+                <div>
+                    @if (l.HataMi)
+                    {
+                        <span class="badge bg-danger">HATA</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-success">OK</span>
+                    }
+                </div>
+            </div>
+        }
+        @if (Model.Kayitlar.Count == 0)
+        {
+            <div class="bos-durum"><div class="ikon">📭</div>Bu sekmede kayıt yok.</div>
+        }
+    </div>
+</div>
