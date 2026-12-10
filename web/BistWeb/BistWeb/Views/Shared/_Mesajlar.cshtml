@@ -1,0 +1,15 @@
+@* islem sonrasi basari / hata mesajlari (TempData) *@
+@if (TempData["Basari"] is string basari)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @basari
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+@if (TempData["Hata"] is string hata)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @hata
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}

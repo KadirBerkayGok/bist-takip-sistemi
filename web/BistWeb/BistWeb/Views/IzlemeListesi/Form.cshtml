@@ -1,0 +1,43 @@
+@model IzlemeKaydi
+@{
+    bool yeni = Model.EskiHisseId == 0;
+    ViewData["Title"] = yeni ? "İzleme listesine ekle" : "İzlenen hisseyi değiştir";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post" class="card card-body" style="max-width: 520px">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+    <input type="hidden" asp-for="EskiHisseId" />
+
+    <div class="mb-3">
+        <label asp-for="KullaniciId" class="form-label"></label>
+        @if (yeni)
+        {
+            <select asp-for="KullaniciId" asp-items="ViewBag.Kullanicilar" class="form-select">
+                <option value="0">Seçin…</option>
+            </select>
+        }
+        else
+        {
+            @* birlesik anahtarin kullanici kismini degistirmiyorum *@
+            <input type="hidden" asp-for="KullaniciId" />
+            <select class="form-select" disabled asp-for="KullaniciId" asp-items="ViewBag.Kullanicilar"></select>
+        }
+        <span asp-validation-for="KullaniciId" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="HisseId" class="form-label"></label>
+        <select asp-for="HisseId" asp-items="ViewBag.Hisseler" class="form-select">
+            <option value="0">Seçin…</option>
+        </select>
+        <span asp-validation-for="HisseId" class="text-danger small"></span>
+    </div>
+
+    <div>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <a asp-action="Index" class="btn btn-link">İptal</a>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

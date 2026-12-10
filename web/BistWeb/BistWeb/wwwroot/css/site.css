@@ -1,0 +1,67 @@
+html {
+  font-size: 14px;
+  position: relative;
+  min-height: 100%;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+body {
+  margin-bottom: 60px;
+  background: #f7f8fa;
+}
+
+.btn:focus, .btn:active:focus, .form-control:focus, .form-select:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+.footer {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  white-space: nowrap;
+  line-height: 60px;
+  font-size: 0.85rem;
+}
+
+/* sayilar sutunlarda hizali dursun */
+.sayi {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kart-sayi {
+  font-size: 1.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rozet-al { background-color: #198754; }
+.rozet-sat { background-color: #dc3545; }
+
+.grafik {
+  width: 100%;
+  height: auto;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: .375rem;
+}
+
+.grafik text {
+  font-size: 11px;
+  fill: #6c757d;
+}
+
+.yanip-son {
+  animation: yanip 1.2s ease-out;
+}
+
+@keyframes yanip {
+  from { background-color: #fff3cd; }
+  to { background-color: transparent; }
+}

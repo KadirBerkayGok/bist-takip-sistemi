@@ -1,0 +1,38 @@
+@model Hisse
+@{
+    bool yeni = Model.HisseId == 0;
+    ViewData["Title"] = yeni ? "Yeni hisse" : "Hisse düzenle";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post" class="card card-body" style="max-width: 520px">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+    <input type="hidden" asp-for="HisseId" />
+
+    <div class="mb-3">
+        <label asp-for="Sembol" class="form-label"></label>
+        <input asp-for="Sembol" class="form-control text-uppercase" placeholder="THYAO" />
+        <div class="form-text">Yahoo'daki ".IS" eki olmadan yazın.</div>
+        <span asp-validation-for="Sembol" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="SirketAdi" class="form-label"></label>
+        <input asp-for="SirketAdi" class="form-control" />
+        <span asp-validation-for="SirketAdi" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="SektorId" class="form-label"></label>
+        <select asp-for="SektorId" asp-items="ViewBag.Sektorler" class="form-select">
+            <option value="0">Seçin…</option>
+        </select>
+        <span asp-validation-for="SektorId" class="text-danger small"></span>
+    </div>
+
+    <div>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <a asp-action="Index" class="btn btn-link">İptal</a>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

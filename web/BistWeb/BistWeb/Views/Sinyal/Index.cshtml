@@ -1,0 +1,75 @@
+@model List<HisseDurum>
+@{
+    ViewData["Title"] = "Sinyaller";
+    string? trend = ViewBag.Trend;
+    int staging = ViewBag.StagingSatir;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+    <div>
+        <h1 class="h3 mb-1">AL / SAT Sinyalleri</h1>
+        <p class="text-muted mb-0 small">
+            SMA20, SMA50'yi aşağıdan yukarı keserse <span class="badge rozet-al">AL</span>,
+            yukarıdan aşağı keserse <span class="badge rozet-sat">SAT</span>.
+            Kaynak: <code>vw_HisseDurum</code>, <code>vw_Sinyal</code>.
+        </p>
+    </div>
+    <form asp-action="Guncelle" method="post" class="text-end">
+        <button type="submit" class="btn btn-success" id="guncelleButonu"
+                onclick="this.disabled=true; this.textContent='Güncelleniyor…'; this.form.submit();">
+            Veriyi Güncelle
+        </button>
+        <div class="small text-muted mt-1">
+            <code>sp_GunlukYukleme</code> çalıştırılır · staging'de bekleyen: @Bicim.Sayi(staging) satır
+        </div>
+        @if (ViewBag.SonYukleme is string son)
+        {
+            <div class="small text-muted">Son: @son</div>
+        }
+    </form>
+</div>
+
+<div class="btn-group mb-3" role="group">
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary @(trend is null ? "active" : "")">Tümü</a>
+    <a asp-action="Index" asp-route-trend="YUKARI" class="btn btn-sm btn-outline-success @(trend == "YUKARI" ? "active" : "")">Yükselen trend</a>
+    <a asp-action="Index" asp-route-trend="ASAGI" class="btn btn-sm btn-outline-danger @(trend == "ASAGI" ? "active" : "")">Düşen trend</a>
+</div>
+
+<table class="table table-hover bg-white align-middle">
+    <thead>
+        <tr>
+            <th>Hisse</th><th>Sektör</th><th class="sayi">Son kapanış</th><th class="sayi">SMA20</th><th class="sayi">SMA50</th>
+            <th>Trend</th><th>Son sinyal</th><th>Sinyal tarihi</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var d in Model)
+        {
+            <tr>
+                <td>
+                    <a asp-action="Detay" asp-route-id="@d.HisseId" class="fw-semibold">@d.Sembol</a>
+                    <div class="small text-muted">@d.SirketAdi</div>
+                </td>
+                <td>@d.SektorAdi</td>
+                <td class="sayi">@Bicim.Fiyat(d.SonKapanis)</td>
+                <td class="sayi">@Bicim.Fiyat(d.SMA20)</td>
+                <td class="sayi">@Bicim.Fiyat(d.SMA50)</td>
+                <td>
+                    @switch (d.Trend)
+                    {
+                        case "YUKARI": <span class="text-success">▲ Yukarı</span> break;
+                        case "ASAGI": <span class="text-danger">▼ Aşağı</span> break;
+                        default: <span class="text-muted">Veri az</span> break;
+                    }
+                </td>
+                <td>
+                    @if (d.SonSinyal is not null)
+                    {
+                        <span class="badge @(d.SonSinyal == "AL" ? "rozet-al" : "rozet-sat")">@d.SonSinyal</span>
+                    }
+                </td>
+                <td>@Bicim.Tarih(d.SonSinyalTarihi)</td>
+            </tr>
+        }
+    </tbody>
+</table>

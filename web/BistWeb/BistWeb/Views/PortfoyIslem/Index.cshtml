@@ -1,0 +1,81 @@
+@model List<PortfoyIslem>
+@{
+    ViewData["Title"] = "Portföy";
+    int? seciliKullanici = ViewBag.KullaniciId;
+    var ozet = (List<PortfoyOzet>)ViewBag.Ozet;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Sanal Portföy</h1>
+    <a asp-action="Ekle" asp-route-kullaniciId="@seciliKullanici" class="btn btn-primary">+ Alım / satım</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto">
+        <select name="kullaniciId" class="form-select" onchange="this.form.submit()">
+            <option value="">Tüm kullanıcılar</option>
+            @foreach (var k in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Kullanicilar)
+            {
+                <option value="@k.Value" selected="@(k.Value == seciliKullanici?.ToString())">@k.Text</option>
+            }
+        </select>
+    </div>
+</form>
+
+<h2 class="h5">Eldeki hisseler</h2>
+<table class="table table-sm bg-white mb-4">
+    <thead>
+        <tr><th>Kullanıcı</th><th>Hisse</th><th class="sayi">Net adet</th><th class="sayi">Ort. maliyet</th>
+            <th class="sayi">Güncel fiyat</th><th class="sayi">Güncel değer</th><th class="sayi">Kâr / zarar</th></tr>
+    </thead>
+    <tbody>
+        @foreach (var o in ozet)
+        {
+            <tr>
+                <td>@o.KullaniciAdi</td>
+                <td class="fw-semibold">@o.Sembol</td>
+                <td class="sayi">@Bicim.Sayi(o.NetAdet)</td>
+                <td class="sayi">@Bicim.Fiyat(o.OrtalamaMaliyet)</td>
+                <td class="sayi">@Bicim.Fiyat(o.GuncelFiyat)</td>
+                <td class="sayi">@Bicim.Para(o.GuncelDeger)</td>
+                <td class="sayi @Bicim.RenkSinifi(o.KarZarar)">@Bicim.Para(o.KarZarar)</td>
+            </tr>
+        }
+        @if (ozet.Count == 0)
+        {
+            <tr><td colspan="7" class="text-muted">Elde hisse yok.</td></tr>
+        }
+    </tbody>
+</table>
+
+<h2 class="h5">İşlem geçmişi</h2>
+<table class="table table-hover bg-white">
+    <thead>
+        <tr><th>Zaman</th><th>Kullanıcı</th><th>Hisse</th><th>Tür</th><th class="sayi">Adet</th><th class="sayi">Fiyat</th><th class="sayi">Tutar</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var p in Model)
+        {
+            <tr>
+                <td>@Bicim.TarihSaat(p.IslemZamani)</td>
+                <td>@p.KullaniciAdi</td>
+                <td class="fw-semibold">@p.Sembol</td>
+                <td><span class="badge @(p.IslemTuru == "ALIS" ? "rozet-al" : "rozet-sat")">@(p.IslemTuru == "ALIS" ? "ALIŞ" : "SATIŞ")</span></td>
+                <td class="sayi">@Bicim.Sayi(p.Adet)</td>
+                <td class="sayi">@Bicim.Fiyat(p.Fiyat)</td>
+                <td class="sayi">@Bicim.Para(p.Tutar)</td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="Duzenle" asp-route-id="@p.IslemId" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                    <form asp-action="Sil" asp-route-id="@p.IslemId" method="post" class="d-inline"
+                          onsubmit="return confirm('İşlem silinsin mi? Bakiye etkisi geri alınacak.');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="8" class="text-muted">İşlem yok.</td></tr>
+        }
+    </tbody>
+</table>

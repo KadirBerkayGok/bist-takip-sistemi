@@ -1,0 +1,36 @@
+@model List<Kullanici>
+@{
+    ViewData["Title"] = "Kullanıcılar";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Kullanıcılar</h1>
+    <a asp-action="Ekle" class="btn btn-primary">+ Yeni kullanıcı</a>
+</div>
+
+<table class="table table-hover bg-white">
+    <thead>
+        <tr><th>#</th><th>Kullanıcı adı</th><th>E-posta</th><th class="sayi">Bakiye</th><th>Kayıt tarihi</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var k in Model)
+        {
+            <tr>
+                <td>@k.KullaniciId</td>
+                <td class="fw-semibold">@k.KullaniciAdi</td>
+                <td>@k.Eposta</td>
+                <td class="sayi">@Bicim.Para(k.Bakiye)</td>
+                <td>@Bicim.Tarih(k.KayitTarihi)</td>
+                <td class="text-end text-nowrap">
+                    <a asp-controller="PortfoyIslem" asp-action="Index" asp-route-kullaniciId="@k.KullaniciId" class="btn btn-sm btn-outline-primary">Portföy</a>
+                    <a asp-controller="IzlemeListesi" asp-action="Index" asp-route-kullaniciId="@k.KullaniciId" class="btn btn-sm btn-outline-primary">İzleme</a>
+                    <a asp-action="Duzenle" asp-route-id="@k.KullaniciId" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                    <form asp-action="Sil" asp-route-id="@k.KullaniciId" method="post" class="d-inline"
+                          onsubmit="return confirm('@k.KullaniciAdi silinsin mi?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

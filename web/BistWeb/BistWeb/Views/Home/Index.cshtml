@@ -1,0 +1,80 @@
+﻿@model AnaSayfaOzet
+@{
+    ViewData["Title"] = "Ana Sayfa";
+}
+
+<h1 class="h3 mb-1">BIST Hisse Takip ve Al/Sat Sinyal Sistemi</h1>
+<p class="text-muted">SMA20 / SMA50 kesişimine göre AL ve SAT sinyali üreten, SQL Server tabanlı takip uygulaması.</p>
+
+@if (ViewBag.Hata is string hata)
+{
+    <div class="alert alert-danger">@hata</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Hisse</div>
+            <div class="kart-sayi">@Bicim.Sayi(Model.HisseSayisi)</div>
+            <a asp-controller="Hisse" asp-action="Index" class="small">Hisseler →</a>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Günlük fiyat kaydı</div>
+            <div class="kart-sayi">@Bicim.Sayi(Model.FiyatSayisi)</div>
+            <div class="small text-muted">son gün: @Bicim.Tarih(Model.SonFiyatTarihi)</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Üretilen sinyal</div>
+            <div class="kart-sayi">@Bicim.Sayi(Model.SinyalSayisi)</div>
+            <a asp-controller="Sinyal" asp-action="Index" class="small">Sinyaller →</a>
+        </div></div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card h-100"><div class="card-body">
+            <div class="text-muted small">Kullanıcı</div>
+            <div class="kart-sayi">@Bicim.Sayi(Model.KullaniciSayisi)</div>
+            <div class="small text-muted">canlı fiyat: @Bicim.TarihSaat(Model.SonCanliGuncelleme)</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <h2 class="h5">Son sinyaller</h2>
+        <table class="table table-sm table-hover bg-white">
+            <thead><tr><th>Tarih</th><th>Hisse</th><th>Sinyal</th><th class="sayi">Kapanış</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model.SonSinyaller)
+                {
+                    <tr>
+                        <td>@Bicim.Tarih(s.Tarih)</td>
+                        <td><a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@s.HisseId">@s.Sembol</a></td>
+                        <td><span class="badge @(s.SinyalTuru == "AL" ? "rozet-al" : "rozet-sat")">@s.SinyalTuru</span></td>
+                        <td class="sayi">@Bicim.Fiyat(s.Kapanis)</td>
+                    </tr>
+                }
+                @if (Model.SonSinyaller.Count == 0)
+                {
+                    <tr><td colspan="4" class="text-muted">Henüz sinyal yok.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="col-lg-6">
+        <h2 class="h5">Son işlem logları <small class="text-muted">(IslemLog)</small></h2>
+        <ul class="list-group">
+            @foreach (var l in Model.SonLoglar)
+            {
+                <li class="list-group-item small @(l.Hata is null ? "" : "list-group-item-danger")">
+                    <div class="text-muted">@Bicim.TarihSaat(l.Zaman)</div>
+                    @l.Mesaj
+                    @if (l.Hata is not null) { <div class="text-danger">@l.Hata</div> }
+                </li>
+            }
+        </ul>
+    </div>
+</div>

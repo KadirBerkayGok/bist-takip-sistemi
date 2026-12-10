@@ -1,0 +1,57 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - BIST Takip</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/BistWeb.styles.css" asp-append-version="true" />
+</head>
+<body>
+    @{
+        var aktif = ViewContext.RouteData.Values["controller"]?.ToString();
+        string Sinif(string c) => "nav-link" + (aktif == c ? " active fw-semibold" : "");
+    }
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+            <div class="container-fluid">
+                <a class="navbar-brand" asp-controller="Home" asp-action="Index">BIST Takip</a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
+                        aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="menu">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item"><a class="@Sinif("CanliFiyat")" asp-controller="CanliFiyat" asp-action="Index">Canlı Fiyatlar</a></li>
+                        <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
+                        <li class="nav-item"><a class="@Sinif("PortfoyIslem")" asp-controller="PortfoyIslem" asp-action="Index">Portföy</a></li>
+                        <li class="nav-item"><a class="@Sinif("IzlemeListesi")" asp-controller="IzlemeListesi" asp-action="Index">İzleme Listesi</a></li>
+                        <li class="nav-item"><a class="@Sinif("Hisse")" asp-controller="Hisse" asp-action="Index">Hisseler</a></li>
+                        <li class="nav-item"><a class="@Sinif("Sektor")" asp-controller="Sektor" asp-action="Index">Sektörler</a></li>
+                        <li class="nav-item"><a class="@Sinif("Kullanici")" asp-controller="Kullanici" asp-action="Index">Kullanıcılar</a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        <main role="main" class="pb-3">
+            <partial name="_Mesajlar" />
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container">
+            BIST Hisse Takip ve Al/Sat Sinyal Sistemi · Veritabanı Yönetim Sistemleri projesi ·
+            <a asp-controller="Home" asp-action="BaglantiTest">Bağlantı testi</a>
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

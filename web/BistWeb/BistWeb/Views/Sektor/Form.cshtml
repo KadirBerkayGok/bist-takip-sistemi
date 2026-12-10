@@ -1,0 +1,25 @@
+@model Sektor
+@{
+    bool yeni = Model.SektorId == 0;
+    ViewData["Title"] = yeni ? "Yeni sektör" : "Sektör düzenle";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post" class="card card-body" style="max-width: 520px">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+    <input type="hidden" asp-for="SektorId" />
+
+    <div class="mb-3">
+        <label asp-for="SektorAdi" class="form-label"></label>
+        <input asp-for="SektorAdi" class="form-control" autofocus />
+        <span asp-validation-for="SektorAdi" class="text-danger small"></span>
+    </div>
+
+    <div>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <a asp-action="Index" class="btn btn-link">İptal</a>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

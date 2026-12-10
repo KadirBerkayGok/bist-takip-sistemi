@@ -1,0 +1,54 @@
+@model List<Hisse>
+@{
+    ViewData["Title"] = "Hisseler";
+    int? seciliSektor = ViewBag.SektorId;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Hisseler <small class="text-muted fs-6">(@Model.Count)</small></h1>
+    <a asp-action="Ekle" class="btn btn-primary">+ Yeni hisse</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto">
+        <select name="sektorId" class="form-select">
+            <option value="">Tüm sektörler</option>
+            @foreach (var s in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Sektorler)
+            {
+                <option value="@s.Value" selected="@(s.Value == seciliSektor?.ToString())">@s.Text</option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <input type="search" name="ara" value="@ViewBag.Ara" class="form-control" placeholder="Sembol veya şirket ara" />
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-secondary">Filtrele</button>
+    </div>
+</form>
+
+<table class="table table-hover bg-white">
+    <thead><tr><th>Sembol</th><th>Şirket</th><th>Sektör</th><th class="sayi">Fiyat kaydı</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var h in Model)
+        {
+            <tr>
+                <td><a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@h.HisseId" class="fw-semibold">@h.Sembol</a></td>
+                <td>@h.SirketAdi</td>
+                <td>@h.SektorAdi</td>
+                <td class="sayi">@Bicim.Sayi(h.FiyatSayisi)</td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="Duzenle" asp-route-id="@h.HisseId" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                    <form asp-action="Sil" asp-route-id="@h.HisseId" method="post" class="d-inline"
+                          onsubmit="return confirm('@h.Sembol silinsin mi?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="5" class="text-muted">Kayıt bulunamadı.</td></tr>
+        }
+    </tbody>
+</table>

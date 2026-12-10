@@ -1,0 +1,147 @@
+@model HisseDetay
+@using System.Globalization
+@using Microsoft.AspNetCore.Html
+@{
+    var d = Model.Durum;
+    ViewData["Title"] = d.Sembol;
+    int gun = ViewBag.Gun;
+
+    // ---- grafik: internet olmasa da calissin diye kutuphane kullanmadan SVG ciziyorum ----
+    const double W = 900, H = 320, solBosluk = 60, sagBosluk = 10, ustBosluk = 10, altBosluk = 28;
+    var n = Model.Noktalar;
+    var degerler = n.Select(x => x.Kapanis)
+        .Concat(n.Where(x => x.SMA20 != null).Select(x => x.SMA20!.Value))
+        .Concat(n.Where(x => x.SMA50 != null).Select(x => x.SMA50!.Value)).ToList();
+    double min = degerler.Count > 0 ? (double)degerler.Min() : 0;
+    double max = degerler.Count > 0 ? (double)degerler.Max() : 1;
+    if (max - min < 0.0001) { max += 1; min -= 1; }
+    double pay = (max - min) * 0.05; min -= pay; max += pay;
+
+    double X(int i) => solBosluk + (n.Count <= 1 ? 0 : i * (W - solBosluk - sagBosluk) / (n.Count - 1));
+    double Y(decimal v) => ustBosluk + (max - (double)v) * (H - ustBosluk - altBosluk) / (max - min);
+    string F(double v) => v.ToString("0.#", CultureInfo.InvariantCulture);
+
+    string Cizgi(Func<GrafikNoktasi, decimal?> sec)
+    {
+        var parcalar = new List<string>();
+        for (int i = 0; i < n.Count; i++)
+        {
+            var v = sec(n[i]);
+            if (v != null) parcalar.Add($"{F(X(i))},{F(Y(v.Value))}");
+        }
+        return string.Join(" ", parcalar);
+    }
+
+    // razor'da <text> ozel etiket oldugu icin svg yazisini string olarak uretiyorum
+    IHtmlContent Yazi(double x, double y, string hiza, string icerik) =>
+        Html.Raw($"<text x=\"{F(x)}\" y=\"{F(y)}\" text-anchor=\"{hiza}\">{System.Net.WebUtility.HtmlEncode(icerik)}</text>");
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+    <div>
+        <a asp-action="Index" class="small">← Tüm sinyaller</a>
+        <h1 class="h3 mb-0">@d.Sembol <small class="text-muted fs-5">@d.SirketAdi</small></h1>
+        <div class="text-muted">@d.SektorAdi</div>
+    </div>
+    <div class="text-end">
+        <div class="kart-sayi">@Bicim.Fiyat(d.SonKapanis) ₺</div>
+        <div class="small text-muted">@Bicim.Tarih(d.SonTarih) kapanışı</div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">SMA20</div><div class="fs-5">@Bicim.Fiyat(d.SMA20)</div></div></div>
+    <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">SMA50</div><div class="fs-5">@Bicim.Fiyat(d.SMA50)</div></div></div>
+    <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">Trend</div>
+        <div class="fs-5 @(d.Trend == "YUKARI" ? "text-success" : d.Trend == "ASAGI" ? "text-danger" : "")">@(d.Trend == "YUKARI" ? "▲ Yukarı" : d.Trend == "ASAGI" ? "▼ Aşağı" : "Veri az")</div></div></div>
+    <div class="col-6 col-md-3"><div class="card card-body py-2"><div class="small text-muted">Son sinyal</div>
+        <div class="fs-5">
+            @if (d.SonSinyal is not null)
+            {
+                <span class="badge @(d.SonSinyal == "AL" ? "rozet-al" : "rozet-sat")">@d.SonSinyal</span>
+                <small class="text-muted">@Bicim.Tarih(d.SonSinyalTarihi)</small>
+            }
+            else { <span>-</span> }
+        </div></div></div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="small">
+        <span style="color:#212529">━ Kapanış</span> &nbsp;
+        <span style="color:#0d6efd">━ SMA20</span> &nbsp;
+        <span style="color:#fd7e14">━ SMA50</span> &nbsp;
+        <span class="text-success">▲ AL</span> &nbsp; <span class="text-danger">▼ SAT</span>
+    </div>
+    <div class="btn-group btn-group-sm">
+        @* borsada yilda ~252 islem gunu var *@
+        @foreach (var (g, ad) in new[] { (63, "3 ay"), (126, "6 ay"), (252, "1 yıl"), (750, "Tümü") })
+        {
+            <a asp-action="Detay" asp-route-id="@d.HisseId" asp-route-gun="@g" class="btn btn-outline-secondary @(g == gun ? "active" : "")">@ad</a>
+        }
+    </div>
+</div>
+
+@if (n.Count < 2)
+{
+    <div class="alert alert-warning">Bu hisse için grafik çizecek kadar fiyat verisi yok.</div>
+}
+else
+{
+    <svg class="grafik mb-4" viewBox="0 0 @F(W) @F(H)" role="img" aria-label="@d.Sembol kapanış ve hareketli ortalama grafiği">
+        @* yatay kilavuz cizgileri ve fiyat etiketleri *@
+        @for (int k = 0; k <= 4; k++)
+        {
+            double v = min + (max - min) * k / 4;
+            double y = Y((decimal)v);
+            <line x1="@F(solBosluk)" x2="@F(W - sagBosluk)" y1="@F(y)" y2="@F(y)" stroke="#eee" />
+            @Yazi(solBosluk - 6, y + 4, "end", v.ToString("N2", new CultureInfo("tr-TR")))
+        }
+        @* tarih etiketleri: bas, orta, son *@
+        @foreach (var i in new[] { 0, n.Count / 2, n.Count - 1 })
+        {
+            @Yazi(X(i), H - 8, i == 0 ? "start" : i == n.Count - 1 ? "end" : "middle", Bicim.Tarih(n[i].Tarih))
+        }
+
+        <polyline points="@Cizgi(x => x.Kapanis)" fill="none" stroke="#212529" stroke-width="1.5" />
+        <polyline points="@Cizgi(x => x.SMA20)" fill="none" stroke="#0d6efd" stroke-width="1.5" />
+        <polyline points="@Cizgi(x => x.SMA50)" fill="none" stroke="#fd7e14" stroke-width="1.5" />
+
+        @* sinyal isaretleri *@
+        @for (int i = 0; i < n.Count; i++)
+        {
+            if (n[i].Sinyal is null) continue;
+            double x = X(i), y = Y(n[i].Kapanis);
+            if (n[i].Sinyal == "AL")
+            {
+                <polygon points="@F(x),@F(y + 6) @F(x - 6),@F(y + 16) @F(x + 6),@F(y + 16)" fill="#198754">
+                    <title>AL · @Bicim.Tarih(n[i].Tarih) · @Bicim.Fiyat(n[i].Kapanis)</title>
+                </polygon>
+            }
+            else
+            {
+                <polygon points="@F(x),@F(y - 6) @F(x - 6),@F(y - 16) @F(x + 6),@F(y - 16)" fill="#dc3545">
+                    <title>SAT · @Bicim.Tarih(n[i].Tarih) · @Bicim.Fiyat(n[i].Kapanis)</title>
+                </polygon>
+            }
+        }
+    </svg>
+}
+
+<h2 class="h5">Sinyal geçmişi</h2>
+<table class="table table-sm bg-white" style="max-width: 520px">
+    <thead><tr><th>Tarih</th><th>Sinyal</th><th class="sayi">Kapanış</th></tr></thead>
+    <tbody>
+        @foreach (var s in Model.Sinyaller)
+        {
+            <tr>
+                <td>@Bicim.Tarih(s.Tarih)</td>
+                <td><span class="badge @(s.SinyalTuru == "AL" ? "rozet-al" : "rozet-sat")">@s.SinyalTuru</span></td>
+                <td class="sayi">@Bicim.Fiyat(s.Kapanis)</td>
+            </tr>
+        }
+        @if (Model.Sinyaller.Count == 0)
+        {
+            <tr><td colspan="3" class="text-muted">Sinyal yok.</td></tr>
+        }
+    </tbody>
+</table>

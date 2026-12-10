@@ -1,0 +1,81 @@
+@model PortfoyIslem
+@{
+    bool yeni = Model.IslemId == 0;
+    ViewData["Title"] = yeni ? "Yeni alım / satım" : "İşlemi düzenle";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post" class="card card-body" style="max-width: 560px">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+    <input type="hidden" asp-for="IslemId" />
+
+    <div class="mb-3">
+        <label asp-for="KullaniciId" class="form-label"></label>
+        <select asp-for="KullaniciId" asp-items="ViewBag.Kullanicilar" class="form-select">
+            <option value="0">Seçin…</option>
+        </select>
+        <span asp-validation-for="KullaniciId" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="HisseId" class="form-label"></label>
+        <select asp-for="HisseId" asp-items="ViewBag.Hisseler" class="form-select" id="hisseSecimi">
+            <option value="0">Seçin…</option>
+        </select>
+        <span asp-validation-for="HisseId" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label class="form-label d-block">İşlem türü</label>
+        <div class="btn-group" role="group">
+            <input type="radio" class="btn-check" asp-for="IslemTuru" value="ALIS" id="turAlis" />
+            <label class="btn btn-outline-success" for="turAlis">ALIŞ</label>
+            <input type="radio" class="btn-check" asp-for="IslemTuru" value="SATIS" id="turSatis" />
+            <label class="btn btn-outline-danger" for="turSatis">SATIŞ</label>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col mb-3">
+            <label asp-for="Adet" class="form-label"></label>
+            <input asp-for="Adet" class="form-control" type="number" min="1" step="1" id="adet" />
+            <span asp-validation-for="Adet" class="text-danger small"></span>
+        </div>
+        <div class="col mb-3">
+            <label asp-for="Fiyat" class="form-label">Fiyat (₺)</label>
+            <input asp-for="Fiyat" class="form-control" type="number" min="0.0001" step="0.0001" id="fiyat" />
+            <span asp-validation-for="Fiyat" class="text-danger small"></span>
+        </div>
+    </div>
+    <p class="text-muted">Tutar: <strong id="tutar">-</strong></p>
+
+    <div>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <a asp-action="Index" class="btn btn-link">İptal</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // hisse secilince son fiyati getirip fiyat kutusuna yaziyorum, tutari hesapliyorum
+        const hisse = document.getElementById('hisseSecimi');
+        const fiyat = document.getElementById('fiyat');
+        const adet = document.getElementById('adet');
+        const tutar = document.getElementById('tutar');
+        const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+
+        function tutarHesapla() {
+            const t = (parseFloat(fiyat.value) || 0) * (parseInt(adet.value) || 0);
+            tutar.textContent = t > 0 ? tl.format(t) : '-';
+        }
+
+        hisse.addEventListener('change', async () => {
+            if (hisse.value === '0') return;
+            const cevap = await fetch('@Url.Action("SonFiyat")?hisseId=' + hisse.value);
+            const veri = await cevap.json();
+            if (veri.fiyat) { fiyat.value = veri.fiyat; tutarHesapla(); }
+        });
+        fiyat.addEventListener('input', tutarHesapla);
+        adet.addEventListener('input', tutarHesapla);
+        tutarHesapla();
+    </script>
+}

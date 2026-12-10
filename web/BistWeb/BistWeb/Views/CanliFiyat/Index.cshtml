@@ -1,0 +1,48 @@
+@model List<AnlikFiyatSatiri>
+@{
+    ViewData["Title"] = "Canlı Fiyatlar";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Canlı Fiyatlar</h1>
+        <p class="text-muted small mb-0">
+            <code>AnlikFiyat</code> tablosu · <code>veri/canli_fiyat.py</code> çalışırken güncellenir · Yahoo verisi ~15 dk gecikmelidir.
+        </p>
+    </div>
+    <div class="text-end small text-muted">
+        Sayfa <strong id="geriSayim">30</strong> sn sonra yenilenecek<br />
+        <span id="sonYenileme"></span>
+    </div>
+</div>
+
+<div id="tabloAlani">
+    <partial name="_Tablo" model="Model" />
+</div>
+
+@section Scripts {
+    <script>
+        // her 30 saniyede sadece tabloyu yeniden cekiyorum (tum sayfayi degil)
+        const SURE = 30;
+        let kalan = SURE;
+        const geriSayim = document.getElementById('geriSayim');
+        const sonYenileme = document.getElementById('sonYenileme');
+
+        async function yenile() {
+            try {
+                const cevap = await fetch('@Url.Action("Tablo")', { cache: 'no-store' });
+                if (!cevap.ok) throw new Error(cevap.status);
+                document.getElementById('tabloAlani').innerHTML = await cevap.text();
+                sonYenileme.textContent = 'son yenileme: ' + new Date().toLocaleTimeString('tr-TR');
+            } catch (e) {
+                sonYenileme.textContent = 'yenileme başarısız, tekrar denenecek';
+            }
+        }
+
+        setInterval(() => {
+            kalan--;
+            if (kalan <= 0) { kalan = SURE; yenile(); }
+            geriSayim.textContent = kalan;
+        }, 1000);
+    </script>
+}

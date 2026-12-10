@@ -1,0 +1,57 @@
+@model List<IzlemeKaydi>
+@{
+    ViewData["Title"] = "İzleme Listesi";
+    int? seciliKullanici = ViewBag.KullaniciId;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">İzleme Listesi</h1>
+    <a asp-action="Ekle" asp-route-kullaniciId="@seciliKullanici" class="btn btn-primary">+ Hisse ekle</a>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-auto">
+        <select name="kullaniciId" class="form-select" onchange="this.form.submit()">
+            <option value="">Tüm kullanıcılar</option>
+            @foreach (var k in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Kullanicilar)
+            {
+                <option value="@k.Value" selected="@(k.Value == seciliKullanici?.ToString())">@k.Text</option>
+            }
+        </select>
+    </div>
+</form>
+
+<table class="table table-hover bg-white">
+    <thead>
+        <tr><th>Kullanıcı</th><th>Hisse</th><th>Şirket</th><th class="sayi">Son fiyat</th><th>Son sinyal</th><th>Eklenme</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (var i in Model)
+        {
+            <tr>
+                <td>@i.KullaniciAdi</td>
+                <td><a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@i.HisseId" class="fw-semibold">@i.Sembol</a></td>
+                <td>@i.SirketAdi</td>
+                <td class="sayi">@Bicim.Fiyat(i.SonFiyat)</td>
+                <td>
+                    @if (i.SonSinyal is not null)
+                    {
+                        <span class="badge @(i.SonSinyal == "AL" ? "rozet-al" : "rozet-sat")">@i.SonSinyal</span>
+                    }
+                </td>
+                <td>@Bicim.Tarih(i.EklenmeTarihi)</td>
+                <td class="text-end text-nowrap">
+                    <a asp-action="Duzenle" asp-route-kullaniciId="@i.KullaniciId" asp-route-hisseId="@i.HisseId" class="btn btn-sm btn-outline-secondary">Değiştir</a>
+                    <form asp-action="Sil" asp-route-kullaniciId="@i.KullaniciId" asp-route-hisseId="@i.HisseId" method="post" class="d-inline"
+                          onsubmit="return confirm('@i.Sembol izleme listesinden çıkarılsın mı?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Çıkar</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (Model.Count == 0)
+        {
+            <tr><td colspan="7" class="text-muted">İzleme listesi boş.</td></tr>
+        }
+    </tbody>
+</table>

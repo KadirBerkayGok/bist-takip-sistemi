@@ -1,0 +1,30 @@
+@model List<Sektor>
+@{
+    ViewData["Title"] = "Sektörler";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 m-0">Sektörler</h1>
+    <a asp-action="Ekle" class="btn btn-primary">+ Yeni sektör</a>
+</div>
+
+<table class="table table-hover bg-white">
+    <thead><tr><th>#</th><th>Sektör adı</th><th class="sayi">Hisse sayısı</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var s in Model)
+        {
+            <tr>
+                <td>@s.SektorId</td>
+                <td><a asp-controller="Hisse" asp-action="Index" asp-route-sektorId="@s.SektorId">@s.SektorAdi</a></td>
+                <td class="sayi">@s.HisseSayisi</td>
+                <td class="text-end">
+                    <a asp-action="Duzenle" asp-route-id="@s.SektorId" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                    <form asp-action="Sil" asp-route-id="@s.SektorId" method="post" class="d-inline"
+                          onsubmit="return confirm('Bu sektör silinsin mi?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                    </form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

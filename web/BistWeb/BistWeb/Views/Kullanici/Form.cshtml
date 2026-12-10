@@ -1,0 +1,35 @@
+@model Kullanici
+@{
+    bool yeni = Model.KullaniciId == 0;
+    ViewData["Title"] = yeni ? "Yeni kullanıcı" : "Kullanıcı düzenle";
+}
+
+<h1 class="h3 mb-3">@ViewData["Title"]</h1>
+
+<form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post" class="card card-body" style="max-width: 520px">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+    <input type="hidden" asp-for="KullaniciId" />
+
+    <div class="mb-3">
+        <label asp-for="KullaniciAdi" class="form-label"></label>
+        <input asp-for="KullaniciAdi" class="form-control" />
+        <span asp-validation-for="KullaniciAdi" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Eposta" class="form-label"></label>
+        <input asp-for="Eposta" class="form-control" />
+        <span asp-validation-for="Eposta" class="text-danger small"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Bakiye" class="form-label">Bakiye (₺)</label>
+        <input asp-for="Bakiye" class="form-control" type="number" step="0.01" min="0" />
+        <span asp-validation-for="Bakiye" class="text-danger small"></span>
+    </div>
+
+    <div>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+        <a asp-action="Index" class="btn btn-link">İptal</a>
+    </div>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
