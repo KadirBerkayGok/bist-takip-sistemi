@@ -1,9 +1,12 @@
 using BistWeb.Veri;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BistWeb.Controllers
 {
-    // sag ustteki "Yonetici / Musteri" anahtari buraya POST ediyor
+    // sag ustteki "Yonetici / Musteri gorunumu" anahtari buraya POST ediyor.
+    // sadece YONETICI rolu kullanabilir: musteriler baska musterinin hesabina gecemesin
+    [Authorize(Roles = Oturum.Yonetici)]
     public class ModController : Controller
     {
         private readonly Veritabani _db;
@@ -23,7 +26,7 @@ namespace BistWeb.Controllers
             if (mod == "musteri")
             {
                 // musteri secilmediyse (ilk gecis) ilk kullaniciyi aliyorum
-                kullaniciId ??= _db.Deger("SELECT TOP 1 KullaniciId FROM Kullanici ORDER BY KullaniciAdi") as int?;
+                kullaniciId ??= _db.Deger("SELECT TOP 1 KullaniciId FROM Kullanici WHERE Rol = N'MUSTERI' ORDER BY KullaniciAdi") as int?;
                 if (kullaniciId is null)                                      // hic kullanici yoksa musteri modu anlamsiz
                 {
                     TempData["Hata"] = "Müşteri modu için önce en az bir kullanıcı ekleyin.";

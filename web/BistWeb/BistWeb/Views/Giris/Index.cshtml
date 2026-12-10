@@ -1,0 +1,47 @@
+@{
+    ViewData["Title"] = "Giriş";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <section class="hero mb-4 text-center">
+            <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true" class="mb-2">
+                <rect width="24" height="24" rx="6" fill="#22c55e" />
+                <polyline points="4,16 9,11 13,14 20,6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <h1 class="h3 mb-1">BIST Takip'e hoş geldiniz</h1>
+            <div class="alt-yazi small">Hisse takip ve AL / SAT sinyal sistemi</div>
+        </section>
+
+        <form asp-action="Index" method="post" class="card">
+            <div class="card-body p-4">
+                @if (ViewBag.Hata is string hata)
+                {
+                    <div class="alert alert-danger py-2" role="alert">@hata</div>
+                }
+                <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+                <div class="mb-3">
+                    <label for="kullaniciAdi" class="form-label">Kullanıcı adı</label>
+                    <input id="kullaniciAdi" name="kullaniciAdi" value="@ViewBag.KullaniciAdi" class="form-control form-control-lg"
+                           autocomplete="username" required autofocus />
+                </div>
+                <div class="mb-4">
+                    <label for="sifre" class="form-label">Şifre</label>
+                    <input id="sifre" name="sifre" type="password" class="form-control form-control-lg"
+                           autocomplete="current-password" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg w-100">Giriş yap</button>
+            </div>
+        </form>
+
+        @* ders projesi oldugu icin demo hesaplari ekranda gosteriyorum *@
+        <div class="card mt-3">
+            <div class="card-body small">
+                <div class="fw-semibold mb-1">Demo hesapları</div>
+                <div>🛠️ Yönetici: <code>yonetici</code> / <code>yonetici123</code></div>
+                <div>👤 Müşteri: <code>ahmet_kaya</code> (veya diğer kullanıcılar) / <code>1234</code></div>
+                <div class="text-muted mt-1">Şifreler veritabanında <code>HASHBYTES('SHA2_256', tuz + şifre)</code> olarak saklanır.</div>
+            </div>
+        </div>
+    </div>
+</div>

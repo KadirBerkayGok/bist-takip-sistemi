@@ -5,7 +5,7 @@
     var secili = Model.FirstOrDefault(m => m.KullaniciId == musteriId);
 }
 
-@* sag ustteki mod anahtari: iki buton (Yonetici / Musteri) + musteri secimi *@
+@* sag ustteki gorunum anahtari (sadece yonetici): yonetici gorunumu / musteri gibi gez + musteri secimi *@
 <div class="d-flex align-items-center gap-2 mod-secici">
     <form asp-controller="Mod" asp-action="Degistir" method="post" class="btn-group btn-group-sm" role="group" aria-label="Görünüm modu">
         <button type="submit" name="mod" value="yonetici"

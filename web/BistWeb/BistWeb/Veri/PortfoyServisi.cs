@@ -7,9 +7,11 @@ namespace BistWeb.Veri
     // ---------------------------------------------------------------------
     // sanal alim / satim islemleri.
     // hem yonetici (PortfoyIslemController) hem musteri (MusteriController) bunu kullaniyor.
-    // her ekleme / duzenleme / silme TEK TRANSACTION icinde:
+    // MUSTERI alim / satimi: sp_HisseAl / sp_HisseSat prosedurleri (11_islem_procedure.sql)
+    //   bakiye kontrolu, kilitleme (UPDLOCK), kayit ve log tamamen SQL'de.
+    // YONETICI ekle / duzenle / sil: bu sinifta TEK TRANSACTION icinde
     //   1. islem kaydi yazilir (veya silinir)
-    //   2. kullanicinin bakiyesi guncellenir (ALIS dusurur, SATIS arttirir)
+    //   2. bakiye trg_PortfoyIslem_Bakiye trigger'i tarafindan otomatik guncellenir (10_bakiye_trigger.sql)
     //   3. elde eksi hisse kalmadigi kontrol edilir
     // herhangi bir adim hata verirse ROLLBACK ile hepsi geri aliniyor.
     // ---------------------------------------------------------------------
@@ -91,7 +93,39 @@ namespace BistWeb.Veri
         }
 
         // ---------------------------------------------------------------
-        // yazma islemleri (hepsi transaction icinde); hata yoksa null, varsa mesaj donuyor
+        // musteri alim / satimi: stored procedure cagrisi
+        // basariliysa (true, ozet mesaj), reddedildiyse (false, prosedurun hata mesaji)
+        // ---------------------------------------------------------------
+        public (bool Basarili, string Mesaj) MusteriIslemi(int kullaniciId, int hisseId, string tur, int adet)
+        {
+            string prosedur = tur == "SATIS" ? "sp_HisseSat" : "sp_HisseAl";
+            try
+            {
+                using var baglanti = _db.BaglantiAc();
+                using var komut = new SqlCommand(prosedur, baglanti)
+                {
+                    CommandType = System.Data.CommandType.StoredProcedure,  // EXEC sp_HisseAl @KullaniciId, @HisseId, @Adet
+                };
+                komut.Parameters.AddRange([P("@KullaniciId", kullaniciId), P("@HisseId", hisseId), P("@Adet", adet)]);
+                using var r = komut.ExecuteReader();                         // prosedur sonunda ozet satiri donduruyor
+                r.Read();
+                return (true, $"{(tur == "SATIS" ? "Satış" : "Alış")} gerçekleşti: {r["Adet"]} lot × " +
+                              $"{Bicim.Fiyat((decimal)r["Fiyat"])} ₺ = {Bicim.Para((decimal)r["Tutar"])} · " +
+                              $"yeni bakiye {Bicim.Para((decimal)r["YeniBakiye"])}");
+            }
+            catch (SqlException ex) when (ex.Number >= 50000)                // THROW 5000x: bizim is kurali mesajimiz
+            {
+                return (false, ex.Message);
+            }
+            catch (SqlException ex)                                          // beklenmeyen veritabani hatasi
+            {
+                return (false, HataMesaji(ex));
+            }
+        }
+
+        // ---------------------------------------------------------------
+        // yonetici yazma islemleri (hepsi transaction icinde); hata yoksa null, varsa mesaj donuyor
+        // bakiye degisikligi trigger'da oldugu icin burada sadece PortfoyIslem'e yaziyorum
         // ---------------------------------------------------------------
 
         public string? Ekle(PortfoyIslem yeni) => Transactionla((b, t) =>
@@ -100,26 +134,22 @@ namespace BistWeb.Veri
                              VALUES (@K, @H, @Tur, @Adet, @Fiyat)",                        // IslemZamani DEFAULT GETDATE()
                 P("@K", yeni.KullaniciId), P("@H", yeni.HisseId), P("@Tur", yeni.IslemTuru),
                 P("@Adet", yeni.Adet), P("@Fiyat", yeni.Fiyat));
-            BakiyeEtkisi(b, t, yeni, +1);                                                  // parayi dus / ekle
             EldekiAdetKontrol(b, t, yeni.KullaniciId, yeni.HisseId);                       // eksiye dustu mu?
         });
 
         public string? Guncelle(PortfoyIslem eski, PortfoyIslem yeni) => Transactionla((b, t) =>
         {
-            BakiyeEtkisi(b, t, eski, -1);                                                  // once eski islemin etkisini geri al
             Calistir(b, t, @"UPDATE PortfoyIslem
                              SET KullaniciId = @K, HisseId = @H, IslemTuru = @Tur, Adet = @Adet, Fiyat = @Fiyat
                              WHERE IslemId = @Id",
                 P("@K", yeni.KullaniciId), P("@H", yeni.HisseId), P("@Tur", yeni.IslemTuru),
                 P("@Adet", yeni.Adet), P("@Fiyat", yeni.Fiyat), P("@Id", eski.IslemId));
-            BakiyeEtkisi(b, t, yeni, +1);                                                  // sonra yeni halini uygula
             EldekiAdetKontrol(b, t, eski.KullaniciId, eski.HisseId);                       // eski hisse/kullanici eksiye dustu mu
             EldekiAdetKontrol(b, t, yeni.KullaniciId, yeni.HisseId);                       // yeni hisse/kullanici eksiye dustu mu
         });
 
         public string? Sil(PortfoyIslem eski) => Transactionla((b, t) =>
         {
-            BakiyeEtkisi(b, t, eski, -1);                                                  // bakiyeyi islemden onceki haline dondur
             Calistir(b, t, "DELETE FROM PortfoyIslem WHERE IslemId = @Id", P("@Id", eski.IslemId));
             EldekiAdetKontrol(b, t, eski.KullaniciId, eski.HisseId);                       // bir alisi silmek eldekini eksiye dusurebilir
         });
@@ -144,9 +174,9 @@ namespace BistWeb.Veri
                 transaction.Rollback();                               // ROLLBACK: hicbir degisiklik kalmasin
                 return ex.Message;
             }
-            catch (SqlException ex)                                   // veritabani kisiti hatalari
+            catch (SqlException ex)                                   // veritabani kisiti hatalari (trigger icinden de gelebilir)
             {
-                transaction.Rollback();
+                if (transaction.Connection is not null) transaction.Rollback();   // trigger hatasi transaction'i zaten bitirmis olabilir
                 return ex.Message.Contains("CK_Kullanici_Bakiye")     // bakiye kisiti mi patladi?
                     ? "Bakiye yetersiz: bu alım için yeterli para yok."
                     : HataMesaji(ex);
@@ -159,14 +189,6 @@ namespace BistWeb.Veri
             using var komut = new SqlCommand(sql, b, t);              // komutu ayni transaction'a bagliyorum
             komut.Parameters.AddRange(p);
             return komut.ExecuteNonQuery();
-        }
-
-        // ALIS bakiyeden duser, SATIS bakiyeye eklenir. yon = -1 ise etkiyi geri aliyorum
-        private static void BakiyeEtkisi(SqlConnection b, SqlTransaction t, PortfoyIslem i, int yon)
-        {
-            decimal etki = (i.IslemTuru == "ALIS" ? -1 : 1) * i.Adet * i.Fiyat * yon;     // or. 100 lot x 300 TL alis = -30.000
-            Calistir(b, t, "UPDATE Kullanici SET Bakiye = Bakiye + @Etki WHERE KullaniciId = @K",
-                P("@Etki", etki), P("@K", i.KullaniciId));             // bakiye eksiye duserse CHECK kisiti hata verir
         }
 
         // kullanicinin elindekinden fazla hisse satilmasin

@@ -21,12 +21,13 @@ namespace BistWeb.Controllers
             Eposta = (string)r["Eposta"],
             Bakiye = (decimal)r["Bakiye"],
             KayitTarihi = (DateTime)r["KayitTarihi"],
+            Rol = (string)r["Rol"],
         };
 
         public IActionResult Index()
         {
             var liste = _db.Listele(
-                "SELECT KullaniciId, KullaniciAdi, Eposta, Bakiye, KayitTarihi FROM Kullanici ORDER BY KullaniciAdi",
+                "SELECT KullaniciId, KullaniciAdi, Eposta, Bakiye, KayitTarihi, Rol FROM Kullanici ORDER BY Rol DESC, KullaniciAdi",
                 Oku);
             return View(liste);
         }
@@ -36,12 +37,19 @@ namespace BistWeb.Controllers
         [HttpPost, ValidateAntiForgeryToken]
         public IActionResult Ekle(Kullanici model)
         {
+            if (string.IsNullOrEmpty(model.Sifre))                        // yeni kullanicida sifre zorunlu
+                ModelState.AddModelError(nameof(model.Sifre), "Yeni kullanıcı için şifre zorunlu.");
             if (!ModelState.IsValid) return View("Form", model);
             try
             {
-                // KayitTarihi'ni yazmiyorum: DEFAULT GETDATE() kendisi dolduruyor
-                _db.Calistir("INSERT INTO Kullanici (KullaniciAdi, Eposta, Bakiye) VALUES (@Ad, @Eposta, @Bakiye)",
-                    P("@Ad", model.KullaniciAdi.Trim()), P("@Eposta", model.Eposta.Trim()), P("@Bakiye", model.Bakiye));
+                // KayitTarihi'ni yazmiyorum: DEFAULT GETDATE() kendisi dolduruyor.
+                // ekleme ve sifre ayni batch'te: SCOPE_IDENTITY() yeni kullanicinin id'si
+                _db.Calistir(@"
+                    INSERT INTO Kullanici (KullaniciAdi, Eposta, Bakiye, Rol) VALUES (@Ad, @Eposta, @Bakiye, @Rol);
+                    DECLARE @Yeni INT = SCOPE_IDENTITY();
+                    EXEC sp_SifreBelirle @Yeni, @Sifre;                   -- tuz + SHA2_256 hash (14_giris.sql)",
+                    P("@Ad", model.KullaniciAdi.Trim()), P("@Eposta", model.Eposta.Trim()), P("@Bakiye", model.Bakiye),
+                    P("@Rol", model.Rol), P("@Sifre", model.Sifre));
                 TempData["Basari"] = $"{model.KullaniciAdi} eklendi.";
                 return RedirectToAction(nameof(Index));
             }
@@ -55,7 +63,7 @@ namespace BistWeb.Controllers
         public IActionResult Duzenle(int id)
         {
             var model = _db.Getir(
-                "SELECT KullaniciId, KullaniciAdi, Eposta, Bakiye, KayitTarihi FROM Kullanici WHERE KullaniciId = @Id",
+                "SELECT KullaniciId, KullaniciAdi, Eposta, Bakiye, KayitTarihi, Rol FROM Kullanici WHERE KullaniciId = @Id",
                 Oku, P("@Id", id));
             return model is null ? NotFound() : View("Form", model);
         }
@@ -66,10 +74,13 @@ namespace BistWeb.Controllers
             if (!ModelState.IsValid) return View("Form", model);
             try
             {
-                _db.Calistir(@"UPDATE Kullanici SET KullaniciAdi = @Ad, Eposta = @Eposta, Bakiye = @Bakiye
-                               WHERE KullaniciId = @Id",
+                // bakiye degisirse trg_Kullanici_BakiyeGecmisi eski/yeni degeri BakiyeGecmisi'ne yazar
+                _db.Calistir(@"UPDATE Kullanici SET KullaniciAdi = @Ad, Eposta = @Eposta, Bakiye = @Bakiye, Rol = @Rol
+                               WHERE KullaniciId = @Id;
+                               IF @Sifre IS NOT NULL EXEC sp_SifreBelirle @Id, @Sifre;   -- sifre bos birakildiysa degismez",
                     P("@Ad", model.KullaniciAdi.Trim()), P("@Eposta", model.Eposta.Trim()),
-                    P("@Bakiye", model.Bakiye), P("@Id", model.KullaniciId));
+                    P("@Bakiye", model.Bakiye), P("@Rol", model.Rol), P("@Id", model.KullaniciId),
+                    P("@Sifre", string.IsNullOrEmpty(model.Sifre) ? null : model.Sifre));
                 TempData["Basari"] = "Kullanıcı güncellendi.";
                 return RedirectToAction(nameof(Index));
             }

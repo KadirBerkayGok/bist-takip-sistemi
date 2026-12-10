@@ -15,7 +15,7 @@ namespace BistWeb.Veri
                 r => new SelectListItem(r.GetString(1) + " - " + r.GetString(2), r.GetInt32(0).ToString()));   // "THYAO - Turk Hava Yollari"
 
         public static List<SelectListItem> Kullanicilar(Veritabani db) =>
-            db.Listele("SELECT KullaniciId, KullaniciAdi FROM Kullanici ORDER BY KullaniciAdi",
+            db.Listele("SELECT KullaniciId, KullaniciAdi FROM Kullanici WHERE Rol = N'MUSTERI' ORDER BY KullaniciAdi",   // yonetici hesabi portfoy/izleme listesine girmesin
                 r => new SelectListItem(r.GetString(1), r.GetInt32(0).ToString()));
     }
 }

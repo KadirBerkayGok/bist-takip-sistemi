@@ -12,7 +12,10 @@
         <h1 class="h3 mb-0">İşlem geçmişim</h1>
         <div class="text-muted small">@k.KullaniciAdi · @Model.Count işlem</div>
     </div>
-    <a asp-action="Islem" class="btn btn-primary">+ Yeni işlem</a>
+    <div class="d-flex gap-2">
+        <a asp-action="IslemlerimCsv" class="btn btn-outline-secondary">⬇ Excel (CSV)</a>
+        <a asp-action="Islem" class="btn btn-primary">+ Yeni işlem</a>
+    </div>
 </div>
 
 <div class="row g-3 mb-3">

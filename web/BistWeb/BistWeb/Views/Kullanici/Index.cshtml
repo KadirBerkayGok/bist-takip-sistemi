@@ -10,7 +10,7 @@
 
 <table class="table table-hover bg-white tablo-kart">
     <thead>
-        <tr><th>#</th><th>Kullanıcı adı</th><th>E-posta</th><th class="sayi">Bakiye</th><th>Kayıt tarihi</th><th></th></tr>
+        <tr><th>#</th><th>Kullanıcı adı</th><th>Rol</th><th>E-posta</th><th class="sayi">Bakiye</th><th>Kayıt tarihi</th><th></th></tr>
     </thead>
     <tbody>
         @foreach (var k in Model)
@@ -18,6 +18,7 @@
             <tr>
                 <td>@k.KullaniciId</td>
                 <td class="fw-semibold">@k.KullaniciAdi</td>
+                <td><span class="badge @(k.Rol == "YONETICI" ? "bg-dark" : "bg-secondary-subtle text-secondary-emphasis")">@(k.Rol == "YONETICI" ? "Yönetici" : "Müşteri")</span></td>
                 <td>@k.Eposta</td>
                 <td class="sayi">@Bicim.Para(k.Bakiye)</td>
                 <td>@Bicim.Tarih(k.KayitTarihi)</td>

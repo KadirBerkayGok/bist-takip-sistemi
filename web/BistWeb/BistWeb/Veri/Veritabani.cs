@@ -8,18 +8,51 @@ namespace BistWeb.Veri
     public class Veritabani
     {
         private readonly string _baglantiCumlesi;                         // appsettings.json -> ConnectionStrings:Bist
+        private readonly IHttpContextAccessor? _http;                     // o anki istegi yapan kullanici
 
-        public Veritabani(IConfiguration config)
+        public Veritabani(IConfiguration config, IHttpContextAccessor? http = null)
         {
             _baglantiCumlesi = config.GetConnectionString("Bist")
                 ?? throw new InvalidOperationException("appsettings.json icinde 'Bist' baglanti cumlesi yok.");
+            _http = http;
         }
 
         public SqlConnection BaglantiAc()
         {
             var baglanti = new SqlConnection(_baglantiCumlesi);           // ado.net baglanti nesnesi
             baglanti.Open();                                              // havuzdan (connection pool) hazir baglanti alir
+
+            // giris yapan web kullanicisini sql oturumuna yaziyorum (SESSION_CONTEXT).
+            // trg_Kullanici_BakiyeGecmisi "Degistiren" kolonuna bunu yaziyor.
+            // uygulama sql'e tek bir windows hesabiyla baglandigi icin, bunu yapmasam
+            // denetim tablosunda herkes ayni kisi gorunurdu.
+            var ad = _http?.HttpContext?.User.Identity?.Name;
+            if (ad is not null)
+            {
+                using var komut = new SqlCommand("EXEC sp_set_session_context N'kullanici', @Ad;", baglanti);
+                komut.Parameters.AddWithValue("@Ad", ad);
+                komut.ExecuteNonQuery();
+            }
             return baglanti;
+        }
+
+        // herhangi bir SELECT'in sonucunu kolon adlari + satirlar olarak dondurur (raporlar sayfasi icin)
+        public (List<string> Kolonlar, List<object?[]> Satirlar) Tablo(string sql, params SqlParameter[] parametreler)
+        {
+            using var baglanti = BaglantiAc();
+            using var komut = new SqlCommand(sql, baglanti) { CommandTimeout = 60 };
+            komut.Parameters.AddRange(parametreler);
+            using var r = komut.ExecuteReader();
+            var kolonlar = Enumerable.Range(0, r.FieldCount).Select(r.GetName).ToList();   // SELECT'teki takma adlar
+            var satirlar = new List<object?[]>();
+            while (r.Read())
+            {
+                var satir = new object?[r.FieldCount];
+                for (int i = 0; i < r.FieldCount; i++)
+                    satir[i] = r.IsDBNull(i) ? null : r.GetValue(i);       // NULL -> null
+                satirlar.Add(satir);
+            }
+            return (kolonlar, satirlar);
         }
 
         // parametre olusturmayi kisaltiyorum; null gelirse DBNull gonderiyorum

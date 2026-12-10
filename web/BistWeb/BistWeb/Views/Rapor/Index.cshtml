@@ -1,0 +1,110 @@
+@model RaporSayfa
+@{
+    ViewData["Title"] = "Raporlar";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+
+    // hucre degerini turkce bicimde yaz (tarih, para, yuzde...)
+    string Yaz(object? v) => v switch
+    {
+        null => "–",
+        DateTime t => t.TimeOfDay == TimeSpan.Zero ? t.ToString("dd.MM.yyyy", tr) : t.ToString("dd.MM.yyyy HH:mm", tr),
+        decimal d => d.ToString("#,0.##", tr),
+        double d => d.ToString("#,0.##", tr),
+        bool b => b ? "Evet" : "Hayır",
+        _ => Convert.ToString(v, tr) ?? "",
+    };
+    bool SayiMi(object? v) => v is decimal or double or int or long or short or byte;
+    // yuzde / getiri / kar kolonlarinda eksi kirmizi, arti yesil
+    bool Renkli(string kolon) => kolon.Contains("Getiri") || kolon.Contains("KarZarar") || kolon == "Fark" || kolon.StartsWith("EnIyi") || kolon.StartsWith("EnKotu");
+}
+
+<div class="sayfa-baslik mb-3">
+    <h1 class="h3 mb-1">📑 Raporlar</h1>
+    <div class="text-muted small">Her raporun altında, sonucu üreten SQL sorgusu aynen gösteriliyor.</div>
+</div>
+
+<div class="row g-4">
+    @* ---------- sol: rapor listesi ---------- *@
+    <div class="col-lg-3">
+        <div class="list-group shadow-sm">
+            @foreach (var r in Model.Raporlar)
+            {
+                <a asp-action="Index" asp-route-r="@r.Anahtar"
+                   class="list-group-item list-group-item-action @(r.Anahtar == Model.Secili.Anahtar ? "active" : "")"
+                   aria-current="@(r.Anahtar == Model.Secili.Anahtar ? "page" : null)">
+                    <div class="fw-semibold">@r.Baslik</div>
+                    <div class="small opacity-75">@r.Kavramlar</div>
+                </a>
+            }
+        </div>
+    </div>
+
+    @* ---------- sag: secili rapor ---------- *@
+    <div class="col-lg-9">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div>
+                <h2 class="h4 mb-1">@Model.Secili.Baslik</h2>
+                <div class="text-muted">@Model.Secili.Aciklama</div>
+            </div>
+            <a asp-action="Csv" asp-route-r="@Model.Secili.Anahtar" class="btn btn-sm btn-outline-secondary">⬇ CSV</a>
+        </div>
+        <div class="small text-muted mb-3">
+            @foreach (var k in Model.Secili.Kavramlar.Split('·', StringSplitOptions.TrimEntries))
+            {
+                <span class="badge bg-primary-subtle text-primary-emphasis me-1">@k</span>
+            }
+            <span class="ms-2">@Model.Satirlar.Count satır · @Model.SureMs.ToString("0", tr) ms</span>
+        </div>
+
+        @if (Model.Hata is not null)
+        {
+            <div class="alert alert-danger">Sorgu çalışmadı: @Model.Hata</div>
+        }
+        else
+        {
+            <div class="tablo-kart mb-3">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr>@foreach (var k in Model.Kolonlar) { <th class="@(Model.Satirlar.FirstOrDefault() is { } ilk && SayiMi(ilk[Model.Kolonlar.IndexOf(k)]) ? "sayi" : "")">@k</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var satir in Model.Satirlar)
+                            {
+                                <tr>
+                                    @for (int i = 0; i < satir.Length; i++)
+                                    {
+                                        var v = satir[i];
+                                        var renk = Renkli(Model.Kolonlar[i]) && v is decimal d ? Bicim.RenkSinifi(d) : "";
+                                        <td class="@(SayiMi(v) ? "sayi" : "") @renk">@Yaz(v)</td>
+                                    }
+                                </tr>
+                            }
+                            @if (Model.Satirlar.Count == 0)
+                            {
+                                <tr><td colspan="@Math.Max(1, Model.Kolonlar.Count)" class="text-muted">Sonuç yok.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="kart-baslik">Bu sorgu:</div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="kopyala">Kopyala</button>
+                </div>
+                <pre class="sql-kod mb-0" id="sqlMetni">@Model.Secili.Sql.Trim()</pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        document.getElementById('kopyala').addEventListener('click', async e => {
+            await navigator.clipboard.writeText(document.getElementById('sqlMetni').textContent);
+            e.target.textContent = 'Kopyalandı ✓';
+        });
+    </script>
+}

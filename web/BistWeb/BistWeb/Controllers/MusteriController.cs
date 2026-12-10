@@ -9,7 +9,8 @@ namespace BistWeb.Controllers
     // =====================================================================
     // musteri gorunumu: uygulamayi kullanan bir yatirimcinin gordugu sayfalar.
     // musteri sadece KENDI verisini gorur: bakiyesi, portfoyu, izleme listesi.
-    // hangi musteri oldugumuz sag ustteki secimden (cerez) geliyor.
+    // MUSTERI rolu: giris yapan kullanicinin kendisi.
+    // YONETICI "musteri gibi gez" dediyse: sag ustte secilen musteri (cerez).
     // =====================================================================
     public class MusteriController : Controller
     {
@@ -37,7 +38,14 @@ namespace BistWeb.Controllers
                 Kullanici = kullanici,
                 Varliklar = _portfoy.Ozet(kullanici.KullaniciId),             // GROUP BY + HAVING ile eldeki hisseler
                 SonIslemler = _portfoy.Islemler(kullanici.KullaniciId, 5),    // son 5 islem
+                // hisselerin toplam degeri: kullanici tanimli fonksiyon (09_fonksiyon.sql)
+                PortfoyDegeri = Convert.ToDecimal(_db.Deger("SELECT dbo.fn_PortfoyDegeri(@K)", P("@K", kullanici.KullaniciId))),
             };
+
+            // okunmamis fiyat alarmi bildirimleri (panelin ustunde gosteriliyor)
+            panel.OkunmamisBildirimler = _db.Listele(
+                "SELECT TOP 3 BildirimId, Mesaj, Zaman, Okundu FROM Bildirim WHERE KullaniciId = @K AND Okundu = 0 ORDER BY Zaman DESC",
+                BildirimOku, P("@K", kullanici.KullaniciId));
 
             // izleme listesi: canli fiyat, gunluk degisim, trend ve son sinyal ile
             panel.Izlenenler = _db.Listele(@"
@@ -107,26 +115,22 @@ namespace BistWeb.Controllers
             var kullanici = AktifMusteri();
             if (kullanici is null) return MusteriYok();
 
-            islem.KullaniciId = kullanici.KullaniciId;                        // formdan gelen degere guvenmiyorum, cerezdeki musteri
+            islem.KullaniciId = kullanici.KullaniciId;                        // formdan gelen degere guvenmiyorum, oturumdaki musteri
             ModelState.Remove("Islem.KullaniciId");
-
-            // musteri fiyati kendisi belirleyemez: islem guncel piyasa fiyatindan yapilir
-            var guncel = islem.HisseId > 0 ? _portfoy.SonFiyat(islem.HisseId) : null;
-            if (guncel is null) ModelState.AddModelError("", "Bu hisse için güncel fiyat bulunamadı.");
-            else islem.Fiyat = guncel.Value;
-            ModelState.Remove("Islem.Fiyat");
+            ModelState.Remove("Islem.Fiyat");                                 // fiyati prosedur belirliyor (fn_GuncelFiyat)
 
             if (ModelState.IsValid)
             {
-                var hata = _portfoy.Ekle(islem);                              // transaction: kayit + bakiye + adet kontrolu
-                if (hata is null)
+                // EXEC sp_HisseAl / sp_HisseSat: kilitleme, kontrol, kayit, bakiye (trigger), log -> hepsi SQL'de
+                var (basarili, mesaj) = _portfoy.MusteriIslemi(kullanici.KullaniciId, islem.HisseId, islem.IslemTuru, islem.Adet);
+                if (basarili)
                 {
-                    TempData["Basari"] = $"{(islem.IslemTuru == "ALIS" ? "Alış" : "Satış")} gerçekleşti: " +
-                                         $"{islem.Adet} lot × {Bicim.Fiyat(islem.Fiyat)} ₺ = {Bicim.Para(islem.Tutar)}";
+                    TempData["Basari"] = mesaj;
                     return RedirectToAction(nameof(Index));
                 }
-                ModelState.AddModelError("", hata);                           // or. "Bakiye yetersiz"
+                ModelState.AddModelError("", mesaj);                          // or. "Bakiye yetersiz: alım tutarı ..."
             }
+            islem.Fiyat = islem.HisseId > 0 ? _portfoy.SonFiyat(islem.HisseId) ?? 0 : 0;   // formu tekrar gosterirken
             return View(FormuHazirla(islem, kullanici));
         }
 
@@ -151,6 +155,95 @@ namespace BistWeb.Controllers
             if (kullanici is null) return MusteriYok();
             ViewBag.Kullanici = kullanici;
             return View(_portfoy.Islemler(kullanici.KullaniciId));            // sadece kendi islemleri
+        }
+
+        // islem gecmisi ve portfoy CSV (Excel) olarak indir
+        public IActionResult IslemlerimCsv()
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+            var islemler = _portfoy.Islemler(kullanici.KullaniciId, 100000);
+            return Csv.Dosya("islemlerim",
+                ["Zaman", "Hisse", "Tür", "Adet", "Fiyat", "Tutar"],
+                islemler.Select(p => new object?[] { p.IslemZamani, p.Sembol, p.IslemTuru, p.Adet, p.Fiyat, p.Tutar }));
+        }
+
+        public IActionResult PortfoyCsv()
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+            var ozet = _portfoy.Ozet(kullanici.KullaniciId);
+            return Csv.Dosya("portfoyum",
+                ["Hisse", "Adet", "Ortalama maliyet", "Güncel fiyat", "Güncel değer", "Kâr/zarar", "Kâr/zarar %"],
+                ozet.Select(o => new object?[] { o.Sembol, o.NetAdet, o.OrtalamaMaliyet, o.GuncelFiyat, o.GuncelDeger, o.KarZarar, o.KarZararYuzde }));
+        }
+
+        // ---------------------------------------------------------------
+        // fiyat alarmlari (12_alarm.sql): listele / kur / sil
+        // alarmi "calistiran" web degil, AnlikFiyat tablosundaki trigger
+        // ---------------------------------------------------------------
+        public IActionResult Alarmlar(int? hisseId)
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+            ViewBag.Alarmlar = AlarmlariOku(kullanici.KullaniciId);
+            ViewBag.Hisseler = Secimler.Hisseler(_db);
+            var yeni = new FiyatAlarm { HisseId = hisseId ?? 0 };
+            if (hisseId is int h)
+                yeni.HedefFiyat = Math.Round(_portfoy.SonFiyat(h) ?? 0, 2);     // hedefi guncel fiyatla baslat
+            return View(yeni);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public IActionResult AlarmEkle(FiyatAlarm alarm)
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+            ModelState.Remove(nameof(FiyatAlarm.Sembol));
+            if (!ModelState.IsValid)
+            {
+                ViewBag.Alarmlar = AlarmlariOku(kullanici.KullaniciId);
+                ViewBag.Hisseler = Secimler.Hisseler(_db);
+                return View("Alarmlar", alarm);
+            }
+            try
+            {
+                _db.Calistir(@"INSERT INTO FiyatAlarm (KullaniciId, HisseId, Kosul, HedefFiyat)
+                               VALUES (@K, @H, @Kosul, @Hedef)",               // Aktif DEFAULT 1
+                    P("@K", kullanici.KullaniciId), P("@H", alarm.HisseId), P("@Kosul", alarm.Kosul), P("@Hedef", alarm.HedefFiyat));
+                var sembol = _db.Deger("SELECT Sembol FROM Hisse WHERE HisseId = @H", P("@H", alarm.HisseId));
+                TempData["Basari"] = $"Alarm kuruldu: {sembol} {Bicim.Fiyat(alarm.HedefFiyat)} ₺ " +
+                                     $"{(alarm.Kosul == "ALTINDA" ? "altına inerse" : "üstüne çıkarsa")} haber verilecek.";
+            }
+            catch (SqlException ex) { TempData["Hata"] = HataMesaji(ex); }    // or. CHECK kisiti
+            return RedirectToAction(nameof(Alarmlar));
+        }
+
+        [HttpPost, ValidateAntiForgeryToken]
+        public IActionResult AlarmSil(int alarmId)
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+            // once bildirimlerdeki baglantiyi kopar (FK_Bildirim_Alarm), sonra alarmi sil.
+            // WHERE'de KullaniciId de var: musteri baskasinin alarmini silemesin
+            _db.Calistir(@"UPDATE Bildirim SET AlarmId = NULL
+                           WHERE AlarmId = @A AND KullaniciId = @K;
+                           DELETE FROM FiyatAlarm WHERE AlarmId = @A AND KullaniciId = @K;",
+                P("@A", alarmId), P("@K", kullanici.KullaniciId));
+            TempData["Basari"] = "Alarm silindi.";
+            return RedirectToAction(nameof(Alarmlar));
+        }
+
+        // bildirimler: listeyi gosterip hepsini okundu yapiyorum
+        public IActionResult Bildirimler()
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+            var liste = _db.Listele(
+                "SELECT TOP 100 BildirimId, Mesaj, Zaman, Okundu FROM Bildirim WHERE KullaniciId = @K ORDER BY Zaman DESC",
+                BildirimOku, P("@K", kullanici.KullaniciId));
+            _db.Calistir("UPDATE Bildirim SET Okundu = 1 WHERE KullaniciId = @K AND Okundu = 0", P("@K", kullanici.KullaniciId));
+            return View(liste);                                               // Okundu degerleri guncellemeden ONCEKI hali (yeni olanlar vurgulu)
         }
 
         // ---------------------------------------------------------------
@@ -189,7 +282,38 @@ namespace BistWeb.Controllers
         // yardimcilar
         // ---------------------------------------------------------------
 
-        // cerezdeki musteriyi veritabanindan okuyor; musteri modunda degilsek null
+        private List<FiyatAlarm> AlarmlariOku(int kullaniciId) => _db.Listele(@"
+            SELECT a.AlarmId, a.HisseId, a.Kosul, a.HedefFiyat, a.Aktif, a.OlusturmaZamani,
+                   a.TetiklenmeZamani, a.TetiklenenFiyat, h.Sembol,
+                   dbo.fn_GuncelFiyat(a.HisseId) AS GuncelFiyat                -- scalar fonksiyon
+            FROM FiyatAlarm a
+            JOIN Hisse h ON h.HisseId = a.HisseId
+            WHERE a.KullaniciId = @K
+            ORDER BY a.Aktif DESC, a.OlusturmaZamani DESC",                    // aktifler ustte
+            r => new FiyatAlarm
+            {
+                AlarmId = (int)r["AlarmId"],
+                HisseId = (int)r["HisseId"],
+                Kosul = (string)r["Kosul"],
+                HedefFiyat = (decimal)r["HedefFiyat"],
+                Aktif = (bool)r["Aktif"],
+                OlusturmaZamani = (DateTime)r["OlusturmaZamani"],
+                TetiklenmeZamani = r.TarihYaDaNull("TetiklenmeZamani"),
+                TetiklenenFiyat = r.DecimalYaDaNull("TetiklenenFiyat"),
+                Sembol = (string)r["Sembol"],
+                GuncelFiyat = r.DecimalYaDaNull("GuncelFiyat"),
+            },
+            P("@K", kullaniciId));
+
+        private static Bildirim BildirimOku(SqlDataReader r) => new()
+        {
+            BildirimId = (int)r["BildirimId"],
+            Mesaj = (string)r["Mesaj"],
+            Zaman = (DateTime)r["Zaman"],
+            Okundu = (bool)r["Okundu"],
+        };
+
+        // oturumdaki musteriyi veritabanindan okuyor; musteri gorunumunde degilsek null
         private Kullanici? AktifMusteri()
         {
             if (!Oturum.MusteriModu(HttpContext)) return null;
@@ -213,7 +337,7 @@ namespace BistWeb.Controllers
         {
             TempData["Hata"] = Oturum.MusteriModu(HttpContext)
                 ? "Seçili müşteri bulunamadı. Sağ üstten başka bir müşteri seçin."
-                : "Müşteri sayfaları için sağ üstten müşteri moduna geçin.";
+                : "Müşteri sayfaları için sağ üstten müşteri görünümüne geçin.";
             return RedirectToAction("Index", "Home");
         }
 

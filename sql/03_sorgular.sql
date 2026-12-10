@@ -1,4 +1,4 @@
--- =====================================================================
+﻿-- =====================================================================
 -- 03_sorgular.sql : temel DML sorgulari (adim 13)
 -- SELECT, INSERT, UPDATE, DELETE, JOIN, GROUP BY, HAVING, alt sorgu
 -- her sorgunun ciktisinin ekran goruntusu rapora konacak

@@ -7,7 +7,10 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 m-0">Sanal Portföy</h1>
-    <a asp-action="Ekle" asp-route-kullaniciId="@seciliKullanici" class="btn btn-primary">+ Alım / satım</a>
+    <div class="d-flex gap-2">
+        <a asp-action="Csv" asp-route-kullaniciId="@seciliKullanici" class="btn btn-outline-secondary">⬇ Excel (CSV)</a>
+        <a asp-action="Ekle" asp-route-kullaniciId="@seciliKullanici" class="btn btn-primary">+ Alım / satım</a>
+    </div>
 </div>
 
 <form method="get" class="row g-2 mb-3">

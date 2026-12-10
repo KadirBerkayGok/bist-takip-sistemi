@@ -1,0 +1,29 @@
+@model List<Bildirim>
+@{
+    ViewData["Title"] = "Bildirimler";
+}
+
+<div class="d-flex justify-content-between align-items-end mb-3">
+    <div>
+        <a asp-action="Index" class="small">← Panelim</a>
+        <h1 class="h3 mb-0">🔔 Bildirimler</h1>
+    </div>
+    <a asp-action="Alarmlar" class="btn btn-outline-primary">Alarmlarım</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        @foreach (var b in Model)
+        {
+            @* bu sayfayi acmadan once okunmamis olanlar vurgulu (sayfa acilinca hepsi okundu yapildi) *@
+            <div class="log-satir ps-3 py-2 mb-2 rounded-end @(b.Okundu ? "" : "bg-warning-subtle")" style="border-left-color:#f59e0b">
+                <div class="small text-muted">@Bicim.TarihSaat(b.Zaman) @(b.Okundu ? "" : "· yeni")</div>
+                <div class="@(b.Okundu ? "" : "fw-semibold")">@b.Mesaj</div>
+            </div>
+        }
+        @if (Model.Count == 0)
+        {
+            <div class="bos-durum"><div class="ikon">📭</div>Henüz bildiriminiz yok. Alarm kurduğunuz fiyata ulaşılınca burada görünür.</div>
+        }
+    </div>
+</div>

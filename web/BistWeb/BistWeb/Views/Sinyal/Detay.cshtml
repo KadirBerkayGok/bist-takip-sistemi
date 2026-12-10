@@ -11,7 +11,9 @@
     var n = Model.Noktalar;
     var degerler = n.Select(x => x.Kapanis)
         .Concat(n.Where(x => x.SMA20 != null).Select(x => x.SMA20!.Value))
-        .Concat(n.Where(x => x.SMA50 != null).Select(x => x.SMA50!.Value)).ToList();
+        .Concat(n.Where(x => x.SMA50 != null).Select(x => x.SMA50!.Value))
+        .Concat(n.Where(x => x.BollingerUst != null).Select(x => x.BollingerUst!.Value))   // bantlar da eksene sigsin
+        .Concat(n.Where(x => x.BollingerAlt != null).Select(x => x.BollingerAlt!.Value)).ToList();
     double min = degerler.Count > 0 ? (double)degerler.Min() : 0;
     double max = degerler.Count > 0 ? (double)degerler.Max() : 1;
     if (max - min < 0.0001) { max += 1; min -= 1; }
@@ -31,6 +33,20 @@
         }
         return string.Join(" ", parcalar);
     }
+
+    // Bollinger bandi icin dolgu: ust bant soldan saga + alt bant sagdan sola = kapali sekil
+    string BantAlani()
+    {
+        var ust = new List<string>(); var alt = new List<string>();
+        for (int i = 0; i < n.Count; i++)
+            if (n[i].BollingerUst is decimal u && n[i].BollingerAlt is decimal a)
+            {
+                ust.Add($"{F(X(i))},{F(Y(u))}");
+                alt.Insert(0, $"{F(X(i))},{F(Y(a))}");
+            }
+        return string.Join(" ", ust.Concat(alt));
+    }
+    var gs = Model.Gosterge;
 
     // razor'da <text> ozel etiket oldugu icin svg yazisini string olarak uretiyorum
     IHtmlContent Yazi(double x, double y, string hiza, string icerik) =>
@@ -68,6 +84,7 @@
                     <input type="hidden" name="donus" value="@(Context.Request.Path + Context.Request.QueryString)" />
                     <button type="submit" class="btn btn-sm btn-outline-warning">@(Model.Izleniyor ? "★ İzleniyor" : "☆ İzle")</button>
                 </form>
+                <a asp-controller="Musteri" asp-action="Alarmlar" asp-route-hisseId="@d.HisseId" class="btn btn-sm btn-outline-secondary">🔔 Alarm</a>
                 <a asp-controller="Musteri" asp-action="Islem" asp-route-hisseId="@d.HisseId" asp-route-tur="ALIS" class="btn btn-sm btn-al">Al</a>
                 @if (Model.EldekiAdet > 0)
                 {
@@ -94,11 +111,61 @@
         </div></div></div>
 </div>
 
+@* ---------- gelismis gostergeler (13_gostergeler.sql, 09_fonksiyon.sql) ---------- *@
+@if (gs is not null)
+{
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3"><div class="card card-body py-2" title="vw_GelismisGosterge · LAG + SUM OVER">
+            <div class="small text-muted">RSI (14)</div>
+            <div class="fs-5 @(gs.RSI14 >= 70 ? "text-danger" : gs.RSI14 <= 30 ? "text-success" : "")">@Bicim.Fiyat(gs.RSI14)
+                <small class="text-muted fs-6">@gs.RsiDurum</small></div>
+            @if (gs.RSI14 is decimal rsi)
+            {
+                <div class="progress mt-1" style="height:6px" role="progressbar" aria-label="RSI" aria-valuenow="@((int)rsi)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar @(rsi >= 70 ? "bg-danger" : rsi <= 30 ? "bg-success" : "bg-primary")" style="width:@((int)rsi)%"></div>
+                </div>
+            }
+        </div></div>
+        <div class="col-6 col-md-3"><div class="card card-body py-2" title="SMA20 ± 2 × STDEVP(20)">
+            <div class="small text-muted">Bollinger bandı</div>
+            <div class="fs-6">@Bicim.Fiyat(gs.BollingerAlt) – @Bicim.Fiyat(gs.BollingerUst)</div>
+            <div class="small text-muted">orta: @Bicim.Fiyat(gs.BollingerOrta)</div>
+        </div></div>
+        <div class="col-6 col-md-3"><div class="card card-body py-2" title="MAX / MIN OVER (ROWS BETWEEN 251 PRECEDING)">
+            <div class="small text-muted">52 hafta en düşük / en yüksek</div>
+            <div class="fs-6">@Bicim.Fiyat(gs.Dusuk52H) – @Bicim.Fiyat(gs.Yuksek52H)</div>
+        </div></div>
+        <div class="col-6 col-md-3"><div class="card card-body py-2" title="vw_SektorSiralama · RANK() OVER (PARTITION BY SektorId)">
+            <div class="small text-muted">Sektör içi sıra (20 gün)</div>
+            <div class="fs-5">@(gs.SektorIciSira is null ? "-" : $"{gs.SektorIciSira} / {gs.SektordekiHisse}")</div>
+        </div></div>
+        <div class="col-12 col-md-6"><div class="card card-body py-2" title="dbo.fn_HisseGetiri(HisseId, gun)">
+            <div class="small text-muted mb-1">Getiri</div>
+            <div class="d-flex gap-3 flex-wrap">
+                <span>1 ay <span class="@Bicim.DegisimSinifi(gs.Getiri1Ay)">@Bicim.OkluYuzde(gs.Getiri1Ay)</span></span>
+                <span>3 ay <span class="@Bicim.DegisimSinifi(gs.Getiri3Ay)">@Bicim.OkluYuzde(gs.Getiri3Ay)</span></span>
+                <span>1 yıl <span class="@Bicim.DegisimSinifi(gs.Getiri1Yil)">@Bicim.OkluYuzde(gs.Getiri1Yil)</span></span>
+            </div>
+        </div></div>
+        <div class="col-12 col-md-6"><div class="card card-body py-2" title="vw_SinyalBasari · LEAD(Kapanis, 20)">
+            <div class="small text-muted mb-1">Bu hissede sinyal başarısı (20 gün sonra)</div>
+            @if (gs.SinyalSayisi > 0)
+            {
+                <div><strong>@gs.BasariliSinyal / @gs.SinyalSayisi</strong> sinyal doğru çıktı
+                    (%@((100m * gs.BasariliSinyal / gs.SinyalSayisi).ToString("0"))) · ort. getiri
+                    <span class="@Bicim.DegisimSinifi(gs.OrtSinyalGetiri)">@Bicim.Yuzde(gs.OrtSinyalGetiri)</span></div>
+            }
+            else { <div class="text-muted">Değerlendirilecek kadar eski sinyal yok.</div> }
+        </div></div>
+    </div>
+}
+
 <div class="d-flex justify-content-between align-items-center mb-2">
     <div class="small">
         <span style="color:#212529">━ Kapanış</span> &nbsp;
         <span style="color:#0d6efd">━ SMA20</span> &nbsp;
         <span style="color:#fd7e14">━ SMA50</span> &nbsp;
+        <span style="color:#8b5cf6">┅ Bollinger</span> &nbsp;
         <span class="text-success">▲ AL</span> &nbsp; <span class="text-danger">▼ SAT</span>
     </div>
     <div class="btn-group btn-group-sm">
@@ -131,6 +198,10 @@ else
             @Yazi(X(i), H - 8, i == 0 ? "start" : i == n.Count - 1 ? "end" : "middle", Bicim.Tarih(n[i].Tarih))
         }
 
+        @* Bollinger bandi: once dolgu, sonra kesikli kenarlar (fiyatin altinda kalsin diye en once ciziliyor) *@
+        <polygon points="@BantAlani()" fill="#8b5cf6" fill-opacity="0.08" stroke="none" />
+        <polyline points="@Cizgi(x => x.BollingerUst)" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-dasharray="4 3" />
+        <polyline points="@Cizgi(x => x.BollingerAlt)" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-dasharray="4 3" />
         <polyline points="@Cizgi(x => x.Kapanis)" fill="none" stroke="#212529" stroke-width="1.5" />
         <polyline points="@Cizgi(x => x.SMA20)" fill="none" stroke="#0d6efd" stroke-width="1.5" />
         <polyline points="@Cizgi(x => x.SMA50)" fill="none" stroke="#fd7e14" stroke-width="1.5" />

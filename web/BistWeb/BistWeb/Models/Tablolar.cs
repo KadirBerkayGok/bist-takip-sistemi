@@ -66,6 +66,15 @@ namespace BistWeb.Models
 
         [Display(Name = "Kayıt tarihi")]
         public DateTime KayitTarihi { get; set; }
+
+        [RegularExpression("YONETICI|MUSTERI", ErrorMessage = "Rol YONETICI veya MUSTERI olmalı.")]   // CK_Kullanici_Rol ile ayni
+        public string Rol { get; set; } = "MUSTERI";
+
+        // tabloda YOK: sadece formdan gelir, sp_SifreBelirle ile hash'lenip kaydedilir
+        [StringLength(100, MinimumLength = 4, ErrorMessage = "Şifre en az 4 karakter olmalı.")]
+        [DataType(DataType.Password)]
+        [Display(Name = "Şifre")]
+        public string? Sifre { get; set; }
     }
 
     // IzlemeListesi tablosu (kullanici <-> hisse, birlesik anahtar)
@@ -198,6 +207,8 @@ namespace BistWeb.Models
         public decimal? SMA20 { get; set; }
         public decimal? SMA50 { get; set; }
         public string? Sinyal { get; set; }
+        public decimal? BollingerUst { get; set; }                          // vw_GelismisGosterge
+        public decimal? BollingerAlt { get; set; }
     }
 
     // sinyal detay sayfasi
@@ -209,6 +220,81 @@ namespace BistWeb.Models
         public AnlikFiyatSatiri? Canli { get; set; }                        // canli fiyat (varsa)
         public bool Izleniyor { get; set; }                                 // musteri bu hisseyi izliyor mu
         public int EldekiAdet { get; set; }                                 // musterinin elindeki adet
+        public GelismisGosterge? Gosterge { get; set; }                     // RSI, Bollinger, getiriler, sektor sirasi
+    }
+
+    // detay sayfasindaki gelismis gostergeler (13_gostergeler.sql + 09_fonksiyon.sql)
+    public class GelismisGosterge
+    {
+        public decimal? RSI14 { get; set; }
+        public decimal? BollingerUst { get; set; }
+        public decimal? BollingerOrta { get; set; }
+        public decimal? BollingerAlt { get; set; }
+        public decimal? Yuksek52H { get; set; }
+        public decimal? Dusuk52H { get; set; }
+        public decimal? Getiri1Ay { get; set; }                             // fn_HisseGetiri(@Id, 21)
+        public decimal? Getiri3Ay { get; set; }
+        public decimal? Getiri1Yil { get; set; }
+        public int? SektorIciSira { get; set; }                             // vw_SektorSiralama
+        public int? SektordekiHisse { get; set; }
+        public int SinyalSayisi { get; set; }                               // vw_SinyalBasari
+        public int BasariliSinyal { get; set; }
+        public decimal? OrtSinyalGetiri { get; set; }
+        public string RsiDurum => RSI14 is null ? "-" : RSI14 >= 70 ? "Aşırı alım" : RSI14 <= 30 ? "Aşırı satım" : "Normal";
+    }
+
+    // FiyatAlarm tablosu (12_alarm.sql)
+    public class FiyatAlarm
+    {
+        public int AlarmId { get; set; }
+        public int KullaniciId { get; set; }
+
+        [Range(1, int.MaxValue, ErrorMessage = "Hisse seçin.")]
+        [Display(Name = "Hisse")]
+        public int HisseId { get; set; }
+
+        [RegularExpression("ALTINDA|USTUNDE", ErrorMessage = "Koşul seçin.")]   // CK_FiyatAlarm_Kosul
+        public string Kosul { get; set; } = "ALTINDA";
+
+        [Range(typeof(decimal), "0.0001", "99999999", ErrorMessage = "Hedef fiyat 0'dan büyük olmalı.")]   // CK_FiyatAlarm_Hedef
+        [Display(Name = "Hedef fiyat")]
+        public decimal HedefFiyat { get; set; }
+
+        public bool Aktif { get; set; } = true;
+        public DateTime OlusturmaZamani { get; set; }
+        public DateTime? TetiklenmeZamani { get; set; }
+        public decimal? TetiklenenFiyat { get; set; }
+        public string Sembol { get; set; } = "";                            // JOIN Hisse
+        public decimal? GuncelFiyat { get; set; }                           // dbo.fn_GuncelFiyat
+    }
+
+    // Bildirim tablosu (12_alarm.sql)
+    public class Bildirim
+    {
+        public int BildirimId { get; set; }
+        public string Mesaj { get; set; } = "";
+        public DateTime Zaman { get; set; }
+        public bool Okundu { get; set; }
+    }
+
+    // raporlar sayfasi: rapor tanimi + sonucu
+    public class RaporTanimi
+    {
+        public string Anahtar { get; set; } = "";                           // adres: /Rapor?r=anahtar
+        public string Baslik { get; set; } = "";
+        public string Aciklama { get; set; } = "";
+        public string Kavramlar { get; set; } = "";                         // "GROUP BY, HAVING" gibi etiketler
+        public string Sql { get; set; } = "";                               // ekranda gosterilen VE calistirilan sorgu
+    }
+
+    public class RaporSayfa
+    {
+        public List<RaporTanimi> Raporlar { get; set; } = new();
+        public RaporTanimi Secili { get; set; } = new();
+        public List<string> Kolonlar { get; set; } = new();
+        public List<object?[]> Satirlar { get; set; } = new();
+        public double SureMs { get; set; }                                  // sorgu kac ms surdu
+        public string? Hata { get; set; }
     }
 
     // IslemLog satiri
@@ -258,7 +344,8 @@ namespace BistWeb.Models
         public List<IzlemeKaydi> Izlenenler { get; set; } = new();
         public List<SinyalSatiri> IzlenenSinyaller { get; set; } = new();
         public List<PortfoyIslem> SonIslemler { get; set; } = new();
-        public decimal PortfoyDegeri => Varliklar.Sum(v => v.GuncelDeger ?? 0);
+        public decimal PortfoyDegeri { get; set; }                         // dbo.fn_PortfoyDegeri ile SQL'de hesaplaniyor
+        public List<Bildirim> OkunmamisBildirimler { get; set; } = new();
         public decimal ToplamKarZarar => Varliklar.Sum(v => v.KarZarar ?? 0);
         public decimal ToplamVarlik => Kullanici.Bakiye + PortfoyDegeri;   // nakit + hisseler
     }

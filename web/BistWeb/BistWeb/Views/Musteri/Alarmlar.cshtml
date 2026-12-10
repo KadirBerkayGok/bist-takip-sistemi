@@ -1,0 +1,90 @@
+@model FiyatAlarm
+@{
+    ViewData["Title"] = "Fiyat Alarmlarım";
+    var alarmlar = (List<FiyatAlarm>)ViewBag.Alarmlar;
+}
+
+<section class="hero mb-4">
+    <h1 class="h3 mb-1">🔔 Fiyat alarmlarım</h1>
+    <div class="alt-yazi small">
+        Bir hisse belirlediğiniz fiyatın altına iner ya da üstüne çıkarsa bildirim alırsınız.
+        Kontrolü veritabanındaki <code class="text-warning">trg_AnlikFiyat_Alarm</code> trigger'ı yapar: canlı fiyat her güncellendiğinde çalışır.
+    </div>
+</section>
+
+<div class="row g-4">
+    @* ---------- yeni alarm formu ---------- *@
+    <div class="col-lg-4">
+        <form asp-action="AlarmEkle" method="post" class="card">
+            <div class="card-body">
+                <div class="kart-baslik mb-3">Yeni alarm</div>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
+                <div class="mb-3">
+                    <label asp-for="HisseId" class="form-label"></label>
+                    <select asp-for="HisseId" asp-items="ViewBag.Hisseler" class="form-select">
+                        <option value="0">Seçin…</option>
+                    </select>
+                    <span asp-validation-for="HisseId" class="text-danger small"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label d-block">Fiyat ne zaman haber verilsin?</label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" asp-for="Kosul" value="ALTINDA" id="kAlt" />
+                        <label class="btn btn-outline-danger" for="kAlt">▼ Altına inerse</label>
+                        <input type="radio" class="btn-check" asp-for="Kosul" value="USTUNDE" id="kUst" />
+                        <label class="btn btn-outline-success" for="kUst">▲ Üstüne çıkarsa</label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label asp-for="HedefFiyat" class="form-label">Hedef fiyat (₺)</label>
+                    <input asp-for="HedefFiyat" class="form-control" type="number" step="0.01" min="0.01" />
+                    <span asp-validation-for="HedefFiyat" class="text-danger small"></span>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Alarm kur</button>
+            </div>
+        </form>
+    </div>
+
+    @* ---------- alarm listesi ---------- *@
+    <div class="col-lg-8">
+        <div class="tablo-kart">
+            <table class="table align-middle">
+                <thead><tr><th>Hisse</th><th>Koşul</th><th class="sayi">Hedef</th><th class="sayi">Güncel</th><th>Durum</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var a in alarmlar)
+                    {
+                        <tr class="@(a.Aktif ? "" : "text-muted")">
+                            <td><a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@a.HisseId" class="fw-semibold">@a.Sembol</a></td>
+                            <td>@(a.Kosul == "ALTINDA" ? "▼ altına inerse" : "▲ üstüne çıkarsa")</td>
+                            <td class="sayi fw-semibold">@Bicim.Fiyat(a.HedefFiyat)</td>
+                            <td class="sayi">@Bicim.Fiyat(a.GuncelFiyat)</td>
+                            <td>
+                                @if (a.Aktif)
+                                {
+                                    <span class="badge bg-primary">Bekliyor</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success">Çalıştı</span>
+                                    <div class="small">@Bicim.TarihSaat(a.TetiklenmeZamani) · @Bicim.Fiyat(a.TetiklenenFiyat) ₺</div>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <form asp-action="AlarmSil" method="post" onsubmit="return confirm('Alarm silinsin mi?');">
+                                    <input type="hidden" name="alarmId" value="@a.AlarmId" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (alarmlar.Count == 0)
+                    {
+                        <tr><td colspan="6"><div class="bos-durum"><div class="ikon">🔕</div>Henüz alarm kurmadınız.</div></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

@@ -17,11 +17,12 @@ namespace BistWeb.Veri
 
         public IViewComponentResult Invoke()
         {
+            if (!Oturum.YoneticiMi(HttpContext)) return Content("");          // anahtar sadece yoneticiye gorunur
             var musteriler = new List<Kullanici>();
             try
             {
                 musteriler = _db.Listele(
-                    "SELECT KullaniciId, KullaniciAdi, Bakiye FROM Kullanici ORDER BY KullaniciAdi",   // musteri acilir listesi
+                    "SELECT KullaniciId, KullaniciAdi, Bakiye FROM Kullanici WHERE Rol = N'MUSTERI' ORDER BY KullaniciAdi",   // musteri acilir listesi
                     r => new Kullanici
                     {
                         KullaniciId = (int)r["KullaniciId"],
@@ -47,6 +48,27 @@ namespace BistWeb.Veri
         {
             try { return View(_piyasa.CanliFiyatlar()); }                     // Views/Shared/Components/KayanSerit/Default.cshtml
             catch (Microsoft.Data.SqlClient.SqlException) { return Content(""); }
+        }
+    }
+
+    // musteri gorunumunde sag ustteki zil: okunmamis bildirim sayisi (12_alarm.sql -> Bildirim tablosu)
+    public class BildirimZiliViewComponent : ViewComponent
+    {
+        private readonly Veritabani _db;
+        public BildirimZiliViewComponent(Veritabani db) => _db = db;
+
+        public IViewComponentResult Invoke()
+        {
+            if (Oturum.MusteriId(HttpContext) is not int id) return Content("");
+            int sayi = 0;
+            try
+            {
+                sayi = Convert.ToInt32(_db.Deger(
+                    "SELECT COUNT(*) FROM Bildirim WHERE KullaniciId = @K AND Okundu = 0",   // IX_Bildirim_Kullanici indeksi
+                    P("@K", id)));
+            }
+            catch (Microsoft.Data.SqlClient.SqlException) { }
+            return View(sayi);                                                // Views/Shared/Components/BildirimZili/Default.cshtml
         }
     }
 }

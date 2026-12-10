@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="~/BistWeb.styles.css" asp-append-version="true" />
 </head>
 @{
+    bool girisli = User.Identity?.IsAuthenticated == true;                    // giris sayfasinda menu gizli
+    bool yonetici = Oturum.YoneticiMi(Context);
     bool musteriModu = Oturum.MusteriModu(Context);                          // menu ve renkler moda gore degisiyor
     var aktif = ViewContext.RouteData.Values["controller"]?.ToString();      // hangi sayfadayiz (menude vurgulamak icin)
     string Sinif(params string[] c) => "nav-link" + (c.Contains(aktif) ? " active" : "");
@@ -36,20 +38,30 @@
                 </button>
                 <div class="collapse navbar-collapse" id="menu">
                     <ul class="navbar-nav me-auto">
-                        @if (musteriModu)
+                        @if (!girisli) { }
+                        else if (musteriModu)
                         {
                             @* musterinin gordugu menu *@
                             <li class="nav-item"><a class="@Sinif("Musteri")" asp-controller="Musteri" asp-action="Index">Panelim</a></li>
                             <li class="nav-item"><a class="@Sinif("CanliFiyat")" asp-controller="CanliFiyat" asp-action="Index">Piyasa</a></li>
                             <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="CanliFiyat" asp-action="IsiHaritasi">Isı Haritası</a></li>
                             <li class="nav-item"><a class="nav-link" asp-controller="Musteri" asp-action="Islem">Al / Sat</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Musteri" asp-action="Alarmlar">Alarmlarım</a></li>
                         }
                         else
                         {
                             @* yoneticinin gordugu menu *@
                             <li class="nav-item"><a class="@Sinif("Home")" asp-controller="Home" asp-action="Index">Panel</a></li>
-                            <li class="nav-item"><a class="@Sinif("CanliFiyat")" asp-controller="CanliFiyat" asp-action="Index">Canlı Fiyatlar</a></li>
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @(aktif == "CanliFiyat" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Piyasa</a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-controller="CanliFiyat" asp-action="Index">Canlı fiyatlar</a></li>
+                                    <li><a class="dropdown-item" asp-controller="CanliFiyat" asp-action="IsiHaritasi">Sektör ısı haritası</a></li>
+                                </ul>
+                            </li>
                             <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
+                            <li class="nav-item"><a class="@Sinif("Rapor")" asp-controller="Rapor" asp-action="Index">Raporlar</a></li>
                             <li class="nav-item"><a class="@Sinif("PortfoyIslem")" asp-controller="PortfoyIslem" asp-action="Index">Portföyler</a></li>
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle @(new[] { "Hisse", "Sektor", "Kullanici", "IzlemeListesi" }.Contains(aktif) ? "active" : "")"
@@ -64,8 +76,30 @@
                             <li class="nav-item"><a class="@Sinif("Log")" asp-controller="Log" asp-action="Index">Loglar</a></li>
                         }
                     </ul>
-                    @* sag ust: mod anahtari (Views/Shared/Components/ModSecici) *@
-                    <vc:mod-secici />
+                    @if (girisli)
+                    {
+                        <div class="d-flex align-items-center gap-2">
+                            @* sag ust: yonetici icin gorunum anahtari (Views/Shared/Components/ModSecici) *@
+                            <vc:mod-secici />
+                            @* musteri gorunumunde bildirim zili *@
+                            @if (musteriModu) { <vc:bildirim-zili /> }
+                            @* giris yapan kullanici + cikis *@
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    @(yonetici ? "🛠️" : "👤") @User.Identity!.Name
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow">
+                                    <li><span class="dropdown-item-text small text-muted">Rol: @(yonetici ? "Yönetici" : "Müşteri")</span></li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <form asp-controller="Giris" asp-action="Cikis" method="post">
+                                            <button type="submit" class="dropdown-item">Çıkış yap</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    }
                 </div>
             </div>
         </nav>
@@ -83,7 +117,7 @@
     <footer class="border-top footer text-muted">
         <div class="container d-flex justify-content-between">
             <span>BIST Hisse Takip ve Al/Sat Sinyal Sistemi · Veritabanı Yönetim Sistemleri projesi</span>
-            @if (!musteriModu)
+            @if (yonetici && !musteriModu)
             {
                 <a asp-controller="Home" asp-action="BaglantiTest">Bağlantı testi</a>
             }

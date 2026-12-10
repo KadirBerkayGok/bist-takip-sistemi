@@ -26,6 +26,21 @@
         <span asp-validation-for="Bakiye" class="text-danger small"></span>
     </div>
 
+    <div class="mb-3">
+        <label asp-for="Rol" class="form-label">Rol</label>
+        <select asp-for="Rol" class="form-select">
+            <option value="MUSTERI">Müşteri</option>
+            <option value="YONETICI">Yönetici</option>
+        </select>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Sifre" class="form-label"></label>
+        <input asp-for="Sifre" class="form-control" autocomplete="new-password" />
+        <div class="form-text">@(yeni ? "Zorunlu, en az 4 karakter." : "Değiştirmek istemiyorsanız boş bırakın.")
+            Veritabanına açık hali değil, tuzlu SHA-256 özeti yazılır.</div>
+        <span asp-validation-for="Sifre" class="text-danger small"></span>
+    </div>
+
     <div>
         <button type="submit" class="btn btn-primary">Kaydet</button>
         <a asp-action="Index" class="btn btn-link">İptal</a>

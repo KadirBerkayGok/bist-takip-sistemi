@@ -41,7 +41,8 @@
                     <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Nakit</div><div class="fw-semibold">@Bicim.Para(Model.Bakiye)</div></div></div>
                     <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Eldeki</div><div class="fw-semibold" id="eldeki">@Model.EldekiAdet lot</div></div></div>
                 </div>
-                <p class="small text-muted">İşlem, hissenin güncel piyasa fiyatından yapılır. Alışta tutar bakiyenizden düşer, satışta bakiyenize eklenir.</p>
+                <p class="small text-muted">İşlem, hissenin güncel piyasa fiyatından yapılır. Alışta tutar bakiyenizden düşer, satışta bakiyenize eklenir.
+                    <br />Arka planda <code>sp_HisseAl</code> / <code>sp_HisseSat</code> prosedürü çalışır: bakiye satırı kilitlenir (UPDLOCK), kontrol edilir ve tek transaction'da kaydedilir.</p>
 
                 <button type="submit" class="btn btn-primary btn-lg w-100" id="gonder">Onayla</button>
             </div>

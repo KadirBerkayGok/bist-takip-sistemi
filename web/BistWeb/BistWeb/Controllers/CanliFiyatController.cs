@@ -15,6 +15,9 @@ namespace BistWeb.Controllers
 
         public IActionResult Tablo() => PartialView("_Tablo", SayfaHazirla()); // 30 sn'de bir sadece tablo
 
+        // sektor isi haritasi: hisseler sektorlere gore kutu kutu, gunluk degisime gore renkli
+        public IActionResult IsiHaritasi() => View(SayfaHazirla());
+
         private CanliFiyatSayfa SayfaHazirla()
         {
             var sayfa = new CanliFiyatSayfa

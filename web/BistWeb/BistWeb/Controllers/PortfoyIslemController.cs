@@ -19,6 +19,15 @@ namespace BistWeb.Controllers
         }
 
         // listele: islem gecmisi + eldeki hisseler ozeti (kullaniciya gore filtrelenebilir)
+        // islem gecmisini CSV (Excel) olarak indir; kullanici filtresi varsa ona gore
+        public IActionResult Csv(int? kullaniciId)
+        {
+            var islemler = _portfoy.Islemler(kullaniciId, 100000);
+            return Veri.Csv.Dosya("portfoy_islemleri",
+                ["Zaman", "Kullanıcı", "Hisse", "Tür", "Adet", "Fiyat", "Tutar"],
+                islemler.Select(p => new object?[] { p.IslemZamani, p.KullaniciAdi, p.Sembol, p.IslemTuru, p.Adet, p.Fiyat, p.Tutar }));
+        }
+
         public IActionResult Index(int? kullaniciId)
         {
             ViewBag.Ozet = _portfoy.Ozet(kullaniciId);                        // GROUP BY + HAVING

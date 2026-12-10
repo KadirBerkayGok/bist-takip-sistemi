@@ -1,0 +1,10 @@
+@model int
+@* musteri gorunumunde zil: okunmamis bildirim varsa kirmizi rozetle sayi *@
+<a asp-controller="Musteri" asp-action="Bildirimler" class="btn btn-sm btn-outline-light position-relative zil"
+   title="Bildirimler" aria-label="Bildirimler, @Model okunmamış">
+    🔔
+    @if (Model > 0)
+    {
+        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">@Model</span>
+    }
+</a>

@@ -57,11 +57,14 @@ namespace BistWeb.Controllers
             if (durum is null) return NotFound();
 
             // son N gunun kapanis + ortalamalari; sinyal olan gunleri LEFT JOIN ile isaretliyorum
+            // Bollinger bantlari da grafikte; vw_GelismisGosterge'yi once bu hisseye filtreliyorum
             var noktalar = _db.Listele(@"
-                SELECT g.Tarih, g.Kapanis, g.SMA20, g.SMA50, s.SinyalTuru
+                SELECT g.Tarih, g.Kapanis, g.SMA20, g.SMA50, s.SinyalTuru, b.BollingerUst, b.BollingerAlt
                 FROM (SELECT TOP (@Gun) * FROM vw_TeknikGosterge
                       WHERE HisseId = @Id ORDER BY Tarih DESC) g              -- en yeni N gun
                 LEFT JOIN Sinyal s ON s.HisseId = g.HisseId AND s.Tarih = g.Tarih
+                LEFT JOIN (SELECT Tarih, BollingerUst, BollingerAlt
+                           FROM vw_GelismisGosterge WHERE HisseId = @Id) b ON b.Tarih = g.Tarih
                 ORDER BY g.Tarih",                                            // grafik icin eskiden yeniye
                 r => new GrafikNoktasi
                 {
@@ -70,6 +73,8 @@ namespace BistWeb.Controllers
                     SMA20 = r.DecimalYaDaNull("SMA20"),
                     SMA50 = r.DecimalYaDaNull("SMA50"),
                     Sinyal = r.MetinYaDaNull("SinyalTuru"),
+                    BollingerUst = r.DecimalYaDaNull("BollingerUst"),
+                    BollingerAlt = r.DecimalYaDaNull("BollingerAlt"),
                 },
                 P("@Id", id), P("@Gun", gun));
 
@@ -88,6 +93,7 @@ namespace BistWeb.Controllers
                 Noktalar = noktalar,
                 Sinyaller = sinyaller,
                 Canli = _piyasa.CanliFiyatlar().FirstOrDefault(c => c.HisseId == id),   // canli fiyat kutusu icin
+                Gosterge = GostergeOku(id),
             };
 
             // musteri ise: bu hisseyi izliyor mu, elinde kac lot var
@@ -125,6 +131,48 @@ namespace BistWeb.Controllers
                 TempData["Hata"] = "Güncelleme başarısız, işlem geri alındı: " + ex.Message;
             }
             return RedirectToAction(nameof(Index));
+        }
+
+        // gelismis gostergeler: tek sorguda view'lar, fonksiyon ve alt sorgular (13_gostergeler.sql, 09_fonksiyon.sql)
+        private GelismisGosterge? GostergeOku(int id)
+        {
+            try
+            {
+                return _db.Getir(@"
+                    SELECT g.RSI14, g.BollingerUst, g.BollingerOrta, g.BollingerAlt, g.Yuksek52H, g.Dusuk52H,
+                           (SELECT GetiriYuzde FROM dbo.fn_HisseGetiri(@Id, 21))  AS Getiri1Ay,    -- table-valued fonksiyon
+                           (SELECT GetiriYuzde FROM dbo.fn_HisseGetiri(@Id, 63))  AS Getiri3Ay,
+                           (SELECT GetiriYuzde FROM dbo.fn_HisseGetiri(@Id, 252)) AS Getiri1Yil,
+                           ss.SektorIciSira, ss.SektordekiHisse,
+                           b.SinyalSayisi, b.BasariliSinyal, b.OrtGetiri
+                    FROM (SELECT TOP 1 * FROM vw_GelismisGosterge
+                          WHERE HisseId = @Id ORDER BY Tarih DESC) g                         -- son gun
+                    OUTER APPLY (SELECT SektorIciSira, SektordekiHisse
+                                 FROM vw_SektorSiralama WHERE HisseId = @Id) ss               -- RANK() sonucu
+                    OUTER APPLY (SELECT COUNT(*) AS SinyalSayisi, ISNULL(SUM(Basarili), 0) AS BasariliSinyal,
+                                        CAST(AVG(Getiri20Gun) AS DECIMAL(8,2)) AS OrtGetiri
+                                 FROM vw_SinyalBasari
+                                 WHERE HisseId = @Id AND Basarili IS NOT NULL) b",            // LEAD() ile 20 gun sonrasi
+                    r => new GelismisGosterge
+                    {
+                        RSI14 = r.DecimalYaDaNull("RSI14"),
+                        BollingerUst = r.DecimalYaDaNull("BollingerUst"),
+                        BollingerOrta = r.DecimalYaDaNull("BollingerOrta"),
+                        BollingerAlt = r.DecimalYaDaNull("BollingerAlt"),
+                        Yuksek52H = r.DecimalYaDaNull("Yuksek52H"),
+                        Dusuk52H = r.DecimalYaDaNull("Dusuk52H"),
+                        Getiri1Ay = r.DecimalYaDaNull("Getiri1Ay"),
+                        Getiri3Ay = r.DecimalYaDaNull("Getiri3Ay"),
+                        Getiri1Yil = r.DecimalYaDaNull("Getiri1Yil"),
+                        SektorIciSira = r["SektorIciSira"] is DBNull ? null : Convert.ToInt32(r["SektorIciSira"]),
+                        SektordekiHisse = r["SektordekiHisse"] is DBNull ? null : Convert.ToInt32(r["SektordekiHisse"]),
+                        SinyalSayisi = Convert.ToInt32(r["SinyalSayisi"]),
+                        BasariliSinyal = Convert.ToInt32(r["BasariliSinyal"]),
+                        OrtSinyalGetiri = r.DecimalYaDaNull("OrtGetiri"),
+                    },
+                    P("@Id", id));
+            }
+            catch (SqlException) { return null; }                             // 09/13 sql dosyalari calistirilmamissa sayfa yine acilsin
         }
 
         // vw_HisseDurum satirini nesneye ceviriyor

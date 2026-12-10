@@ -5,6 +5,15 @@
     var donus = Context.Request.Path + Context.Request.QueryString;      // yildiz butonundan sonra bu sayfaya geri don
 }
 
+@* ---------- okunmamis alarm bildirimleri ---------- *@
+@foreach (var b in Model.OkunmamisBildirimler)
+{
+    <div class="alert alert-warning d-flex justify-content-between align-items-center py-2">
+        <span>@b.Mesaj <span class="small text-muted ms-2">@Bicim.TarihSaat(b.Zaman)</span></span>
+        <a asp-action="Bildirimler" class="small">Tüm bildirimler →</a>
+    </div>
+}
+
 @* ---------- ust bant: hos geldin + varlik ozeti ---------- *@
 <section class="hero mb-4">
     <div class="row align-items-center g-4">
@@ -24,7 +33,7 @@
                     <div class="hero-sayi para">@Bicim.Para(k.Bakiye)</div>
                 </div>
                 <div class="col-6 col-md-3">
-                    <div class="hero-etiket">Hisseler</div>
+                    <div class="hero-etiket" title="dbo.fn_PortfoyDegeri ile hesaplandı">Hisseler</div>
                     <div class="hero-sayi para">@Bicim.Para(Model.PortfoyDegeri)</div>
                 </div>
                 <div class="col-6 col-md-3">
@@ -40,6 +49,7 @@
         <a asp-action="Islem" asp-route-tur="ALIS" class="btn btn-al">+ Hisse al</a>
         <a asp-action="Islem" asp-route-tur="SATIS" class="btn btn-light">Hisse sat</a>
         <a asp-controller="CanliFiyat" asp-action="Index" class="btn btn-outline-light">Piyasaya göz at</a>
+        <a asp-action="Alarmlar" class="btn btn-outline-light">🔔 Fiyat alarmı</a>
     </div>
 </section>
 
@@ -50,7 +60,10 @@
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div class="kart-baslik">💼 Portföyüm</div>
-                    <a asp-action="Islemlerim" class="small">İşlem geçmişi →</a>
+                    <span class="small">
+                        <a asp-action="PortfoyCsv" class="me-3">⬇ Excel (CSV)</a>
+                        <a asp-action="Islemlerim">İşlem geçmişi →</a>
+                    </span>
                 </div>
                 @if (Model.Varliklar.Count == 0)
                 {

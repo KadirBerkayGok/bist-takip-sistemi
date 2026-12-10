@@ -1,0 +1,62 @@
+@model CanliFiyatSayfa
+@{
+    ViewData["Title"] = "Sektör Isı Haritası";
+
+    // sektorleri ortalama degisime gore siraliyorum (en cok yukselen sektor ustte)
+    var sektorler = Model.Satirlar
+        .GroupBy(f => f.SektorAdi)
+        .Select(g => new { Ad = g.Key, Ort = g.Average(f => f.DegisimYuzde ?? 0), Hisseler = g.OrderByDescending(f => f.DegisimYuzde).ToList() })
+        .OrderByDescending(s => s.Ort)
+        .ToList();
+
+    // degisime gore renk: -%4 koyu kirmizi ... 0 gri ... +%4 koyu yesil (arasi yumusak gecis)
+    string Renk(decimal? d)
+    {
+        double x = Math.Clamp((double)(d ?? 0) / 4.0, -1, 1);              // -1 .. +1
+        if (Math.Abs(x) < 0.03) return "#64748b";                           // ~0: gri
+        double t = Math.Abs(x);
+        var (r1, g1, b1) = (100, 116, 139);                                 // gri
+        var (r2, g2, b2) = x > 0 ? (22, 101, 52) : (153, 27, 27);           // koyu yesil / koyu kirmizi
+        int R(int a, int b) => (int)(a + (b - a) * (0.35 + 0.65 * t));
+        return $"rgb({R(r1, r2)},{R(g1, g2)},{R(b1, b2)})";
+    }
+}
+
+<section class="hero mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h1 class="h3 mb-1">🗺️ Sektör ısı haritası</h1>
+            <div class="alt-yazi small">Her kutu bir hisse; renk günlük değişimi gösterir. Sektörler ortalama değişime göre sıralı.</div>
+        </div>
+        <div style="min-width:220px">
+            <div class="isi-lejant mb-1"></div>
+            <div class="d-flex justify-content-between alt-yazi small"><span>−4%</span><span>0</span><span>+4%</span></div>
+        </div>
+    </div>
+</section>
+
+@foreach (var s in sektorler)
+{
+    <div class="isi-sektor">
+        <div class="d-flex justify-content-between align-items-baseline mb-2">
+            <div class="kart-baslik">@s.Ad <span class="text-muted small">· @s.Hisseler.Count hisse</span></div>
+            <span class="@Bicim.DegisimSinifi((decimal)s.Ort)">ort. @Bicim.OkluYuzde(Math.Round((decimal)s.Ort, 2))</span>
+        </div>
+        <div class="isi-izgara">
+            @foreach (var f in s.Hisseler)
+            {
+                <a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@f.HisseId" class="isi-kutu"
+                   style="background:@Renk(f.DegisimYuzde)" title="@f.SirketAdi">
+                    <div class="sembol">@f.Sembol</div>
+                    <div class="yuzde">@Bicim.OkluYuzde(f.DegisimYuzde)</div>
+                    <div class="fiyat">@Bicim.Fiyat(f.SonFiyat) ₺</div>
+                </a>
+            }
+        </div>
+    </div>
+}
+
+@if (sektorler.Count == 0)
+{
+    <div class="bos-durum"><div class="ikon">📡</div>Canlı fiyat yok. <code>python veri/canli_fiyat.py</code> scriptini çalıştırın.</div>
+}
