@@ -1,4 +1,7 @@
-SQL dosyaları
+# Özgün SQL çalışma dosyaları
+
+> Yeni ekip kurulumlarında bu klasör yerine [`sql-test/`](../sql-test/README.md) kullanın.
+> Bu klasör projenin özgün `BistDB` çalışma dosyalarını ve rapor geçmişini korur.
 
 ## çalıştırma sırası
 

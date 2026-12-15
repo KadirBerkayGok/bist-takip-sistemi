@@ -1,65 +1,166 @@
-# bist-takip-sistemi
+<div align="center">
 
-BIST hisse takip ve al/sat sinyal üretimi web uygulaması (SQL Server + ASP.NET Core MVC).
-Veritabanı Yönetim Sistemleri dersi dönem projesi.
+# BIST Takip
 
-## Projenin amacı
+### Borsa İstanbul için SQL Server tabanlı analiz ve sanal işlem terminali
 
-Borsa İstanbul'daki 30+ hissenin günlük fiyatları Yahoo Finance'ten çekilip SQL Server'a aktarılır.
-Veritabanı içinde, window function'larla 20 ve 50 günlük hareketli ortalamalar (SMA20 / SMA50) hesaplanır.
-Bu iki ortalamanın kesiştiği günlerde **AL** ya da **SAT** sinyali üretilir.
-Web arayüzünde canlı fiyatlar, sinyaller ve grafikler izlenir; kullanıcılar sanal bakiyeyle alım satım yapıp portföy ve izleme listesi tutar.
-Uygulamaya kullanıcı adı ve şifreyle girilir; yönetici ve müşteri olmak üzere iki rol vardır.
-Müşteriler fiyat alarmı kurabilir, alarm tetiklenince bildirim alır; yöneticiler SQL'i ekranda görünen hazır raporları inceleyebilir.
+[![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
+[![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-MVC-512BD4)](https://learn.microsoft.com/aspnet/core/mvc/)
+[![SQL Server](https://img.shields.io/badge/SQL_Server-2022-CC2927?logo=microsoftsqlserver)](https://www.microsoft.com/sql-server/)
+[![Python](https://img.shields.io/badge/Python-veri_aktarımı-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 
-## Tablolar (11)
+Gerçek OHLC verileri, teknik göstergeler, AL/SAT sinyalleri, fiyat alarmları ve sanal portföy yönetimi tek çalışma alanında.
 
-| tablo | açıklama |
+</div>
+
+![BIST Takip izleme listesi](docs/images/izleme-listesi.png)
+
+> [!IMPORTANT]
+> Bu proje Veritabanı Yönetim Sistemleri dersi kapsamında geliştirilmiştir. Ekrandaki veriler ve sinyaller eğitim amaçlıdır; yatırım tavsiyesi değildir.
+
+## Proje özeti
+
+BIST Takip, Borsa İstanbul'daki 30 hisseyi izleyen iki rollü bir web uygulamasıdır. Günlük fiyat geçmişi SQL Server'da saklanır; SMA20, SMA50, Bollinger bantları, RSI ve AL/SAT sinyalleri veritabanı nesneleriyle hesaplanır. Yönetici sistem verilerini ve raporları yönetirken müşteri sanal bakiyesiyle işlem yapabilir, portföyünü izleyebilir ve fiyat alarmı kurabilir.
+
+### Öne çıkan özellikler
+
+- Gerçek `Açılış / Yüksek / Düşük / Kapanış` değerleriyle mum grafik
+- Mum grafiğiyle senkron hacim çubukları
+- SMA20, SMA50 ve Bollinger bantları
+- Grafik üzerinde geçmiş AL/SAT işaretleri
+- BIST fiyat şeridi, piyasa tablosu ve ısı haritası
+- Sanal alış/satış, bakiye kontrolü ve portföy kâr/zarar hesabı
+- Kişisel izleme listesi, fiyat alarmı ve bildirim merkezi
+- Yönetici ve müşteri için ayrı yetki/görünüm
+- Tuzlu SHA-256 parola özetiyle giriş
+- CSV dışa aktarma ve yönetici raporları
+- Saniyelik arayüz yenilemesi ve arka planda toplu fiyat güncelleme
+
+## Teknoloji yığını
+
+| Katman | Teknoloji |
 |---|---|
-| `Sektor` | sektör adları |
-| `Hisse` | hisse sembolü, şirket adı, sektörü (FK) |
-| `FiyatGecmisi` | günlük açılış / yüksek / düşük / kapanış / hacim; `UNIQUE (HisseId, Tarih)` |
-| `TeknikGosterge` | hesaplanan SMA20 / SMA50 değerleri |
-| `Sinyal` | üretilen AL / SAT sinyalleri |
-| `Kullanici` | kullanıcılar ve sanal bakiye (`CHECK Bakiye >= 0`) |
-| `IzlemeListesi` | kullanıcı ↔ hisse N-N ilişkisi, birleşik PK |
-| `PortfoyIslem` | sanal alım / satım kayıtları |
-| `IslemLog` | sistem ve hata logları (trigger ve prosedür yazar) |
-| `StagingFiyat` | Yahoo'dan gelen ham verinin geçici alanı (kısıtsız) |
-| `AnlikFiyat` | her hissenin son fiyatı; Hisse ile 1-1 |
+| Web | ASP.NET Core MVC, Razor, .NET 10 |
+| Arayüz | HTML, CSS, JavaScript, SVG tabanlı grafik |
+| Veri erişimi | `Microsoft.Data.SqlClient`, parametreli SQL komutları |
+| Veritabanı | Microsoft SQL Server 2022 |
+| Veri hazırlama | Python, `yfinance`, `pyodbc`, CSV |
+| Kimlik doğrulama | ASP.NET Core Cookie Authentication |
 
-Sonradan eklenen tablolar: `BakiyeGecmisi` (bakiye denetim kaydı), `FiyatAlarm`, `Bildirim`.
-Ayrıca `Kullanici` tablosuna `Rol`, `Tuz`, `SifreHash` kolonları eklendi (`sql/14_giris.sql`).
+Entity Framework kullanılmaz. Sorgular, transaction'lar ve iş kuralları SQL Server nesneleriyle açık biçimde yönetilir.
 
-## Veritabanı nesneleri
+## Sistem akışı
 
-| tür | nesneler |
-|---|---|
-| view | `vw_TeknikGosterge`, `vw_Sinyal`, `vw_HisseDurum`, `vw_GelismisGosterge`, `vw_SektorSiralama`, `vw_SinyalBasari` |
-| stored procedure | `sp_GunlukYukleme`, `sp_HisseAl`, `sp_HisseSat`, `sp_SifreBelirle`, `sp_KullaniciGiris` |
-| trigger | `trg_FiyatGecmisi_Ekle`, `trg_PortfoyIslem_Bakiye`, `trg_Kullanici_BakiyeGecmisi`, `trg_AnlikFiyat_Alarm` |
-| function | `fn_GuncelFiyat`, `fn_PortfoyDegeri`, `fn_HisseGetiri` |
+```mermaid
+flowchart LR
+    YF[Yahoo Finance] --> PY[Python veri araçları]
+    PY --> STG[(StagingFiyat)]
+    STG --> PROC[sp_GunlukYukleme]
+    PROC --> HIST[(FiyatGecmisi)]
+    HIST --> IND[SQL view ve göstergeler]
+    IND --> SIG[(Sinyal)]
 
-ER diyagramı: `rapor/Bist_Proje.drawio.png`
+    YF --> FLOW[PiyasaVeriAkisi]
+    FLOW --> LIVE[(AnlikFiyat)]
 
-## Klasörler
+    WEB[ASP.NET Core MVC] --> LIVE
+    WEB --> SIG
+    WEB --> PORT[(PortfoyIslem)]
+    WEB --> WATCH[(IzlemeListesi)]
+    WEB --> ALERT[(FiyatAlarm / Bildirim)]
+```
 
-- `sql/`: tablolar, örnek veri, sorgular, view, stored procedure, trigger, rol, indeks testi (çalıştırma sırası `sql/README.md`'de)
-- `veri/`: Python scriptleri (geçmiş fiyat, staging yükleme, canlı fiyat) ve `fiyatlar.csv`
-- `web/`: ASP.NET Core MVC uygulaması (Entity Framework yok, sadece `Microsoft.Data.SqlClient`)
-- `rapor/`: ER diyagramı ve rapor ekran görüntüleri
+Ayrıntılı açıklama: [Mimari ve veri akışı](docs/MIMARI.md)
 
-## Nasıl çalıştırılır
+## Hızlı başlangıç
 
-1. SSMS'te `sql` klasöründeki dosyaları sırayla çalıştır: `01`, `02`, `04`, `05`, `06`, `07`, `09`, `10`, `11`, `12`, `13`, `14` (`03` ve `08` sorgu / test dosyaları).
-2. Fiyat verisini yükle (internet gerekmez, CSV repoda):
-   ```
-   pip install -r veri/requirements.txt
-   python veri/staging_yukle.py
-   ```
-   Sonra SSMS'te: `EXEC sp_GunlukYukleme;`
-3. `web/BistWeb/BistWeb.slnx` dosyasını Visual Studio'da açıp F5'e bas (http://localhost:5229).
-   Giriş: `yonetici` / `yonetici123` ya da müşteri olarak `ahmet_kaya` / `1234`.
-4. İsteğe bağlı, canlı fiyatlar için: `python veri/canli_fiyat.py`
+### Gereksinimler
 
-Bağlantı varsayılanı `localhost\SQLEXPRESS` ve Windows kimlik doğrulaması. SQL Server örneğinin adı farklıysa `web/BistWeb/BistWeb/appsettings.json` dosyasını değiştir. Python scriptleri için aynı ayar `BIST_DB` ortam değişkeniyle yapılır.
+- .NET SDK 10
+- SQL Server 2022
+- Git
+- Geçmiş veriyi yeniden çekmek için isteğe bağlı Python 3 ve ODBC Driver 17/18
+
+### 1. Depoyu alın
+
+```bash
+git clone -b feature/pro-finance-platform https://github.com/KadirBerkayGok/bist-takip-sistemi.git
+cd bist-takip-sistemi
+```
+
+### 2. Güvenli geliştirme veritabanını kurun
+
+Yeni kurulumlarda `sql-test/` klasörünü kullanın. Bu dosyalar yalnızca `BistDB_Arkadas` veritabanını hedefler.
+
+Temel çalıştırma sırası:
+
+```text
+01 → 02 → 04 → 05 → 06 → 07 → 09 → 10 → 11 → 12 → 13 → 14 → 15
+```
+
+`03_sorgular.sql` ve `08_indeks.sql` gösterim/test dosyalarıdır. Fiyat geçmişi yükleme adımı `02b_fiyat_yukleme.sql` ve Python araçlarıyla ayrıca yapılır.
+
+### 3. Bağlantıyı ayarlayın
+
+Windows + SQL Express için varsayılan bağlantı `BistDB_Arkadas` olarak hazırdır. Kullanıcı adı/parola kullanan yerel SQL Server için sırrı repoya yazmadan User Secrets kullanın:
+
+```bash
+cd web/BistWeb/BistWeb
+dotnet user-secrets set "ConnectionStrings:Bist" "Server=localhost,1433;Database=BistDB_Arkadas;User Id=sa;Password=<SA_PASSWORD>;TrustServerCertificate=True;"
+```
+
+### 4. Uygulamayı çalıştırın
+
+```bash
+dotnet restore
+dotnet run
+```
+
+Tarayıcı: `http://localhost:5229/Giris`
+
+| Rol | Kullanıcı adı | Şifre |
+|---|---|---|
+| Yönetici | `yonetici` | `yonetici123` |
+| Müşteri | `ahmet_kaya` | `1234` |
+
+Platforma göre ayrıntılı adımlar ve sorun çözümleri: [Kurulum rehberi](docs/KURULUM.md)
+
+## Veri güncelliği
+
+- Günlük OHLC ve hacim geçmişi `veri/fiyat_cek.py` ile hazırlanır.
+- Uygulamadaki piyasa servisi fiyat sağlayıcısını toplu olarak kontrol eder.
+- Arayüz saniyede bir yenilenir; kaynak verinin kendisi yaklaşık 15 dakika gecikmeli olabilir.
+- Sağlayıcı geçici olarak yanıt vermezse uygulama son başarılı veriyi korur ve sonraki turda yeniden dener.
+
+## Depo yapısı
+
+```text
+.
+├── .github/                 # Pull request ve hata bildirim şablonları
+├── docs/                    # Kurulum, mimari ve rapor rehberleri
+├── rapor/                   # ER diyagramları ve rapor görselleri
+├── sql/                     # Projenin özgün SQL çalışma dosyaları
+├── sql-test/                # BistDB_Arkadas için güvenli ve tekrar çalıştırılabilir SQL seti
+├── veri/                    # Yahoo/CSV/SQL veri aktarım araçları
+└── web/BistWeb/             # ASP.NET Core MVC çözümü
+```
+
+## Veritabanı kapsamı
+
+Projede tablo, view, stored procedure, trigger, kullanıcı tanımlı function, indeks, transaction, rol/yetki, audit kaydı ve window function örnekleri bulunur.
+
+ER diyagramı:
+
+![BIST Takip ER diyagramı](rapor/image.png)
+
+## Dokümantasyon
+
+- [Kurulum ve sorun çözme](docs/KURULUM.md)
+- [Mimari ve veri akışı](docs/MIMARI.md)
+- [Rapor hazırlama rehberi](docs/RAPOR_REHBERI.md)
+- [Güvenli SQL kurulum sırası](sql-test/README.md)
+- [Katkı rehberi](CONTRIBUTING.md)
+
+## Ekip çalışması
+
+Değişiklikleri doğrudan ortak dala yazmak yerine kısa ömürlü bir dal açın, kontrolleri çalıştırın ve pull request gönderin. Pull request açıklamasında değişikliğin amacı, doğrulama adımları ve varsa ekran görüntüsü bulunmalıdır.

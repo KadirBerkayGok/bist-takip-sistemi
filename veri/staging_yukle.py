@@ -5,7 +5,7 @@
 # kullanim: python staging_yukle.py [csv_yolu]
 # sonra SSMS'te sql/02b_fiyat_yukleme.sql (MERGE kismi) veya
 # EXEC dbo.sp_GunlukYukleme calistirilir.
-# baglanti: BIST_DB ortam degiskeni yoksa localhost\SQLEXPRESS + windows auth
+# baglanti: BIST_DB ortam degiskeni yoksa guvenli BistDB_Arkadas + windows auth
 # =====================================================================
 
 import csv
@@ -18,7 +18,7 @@ import pyodbc
 BAGLANTI = os.environ.get(
     "BIST_DB",
     r"DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost\SQLEXPRESS;"
-    r"DATABASE=BistDB;Trusted_Connection=yes;",
+    r"DATABASE=BistDB_Arkadas;Trusted_Connection=yes;",
 )
 
 

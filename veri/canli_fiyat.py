@@ -16,11 +16,11 @@ from datetime import datetime
 import pyodbc                # sql server'a baglanan surucu (orm degil, duz sql)
 import yfinance as yf        # yahoo finance verisi
 
-# BIST_DB ortam degiskeni varsa onu, yoksa yerel SQLEXPRESS + windows girisini kullaniyorum
+# BIST_DB yoksa guvenli BistDB_Arkadas + yerel SQLEXPRESS kullaniyorum
 BAGLANTI = os.environ.get(
     "BIST_DB",
     r"DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost\SQLEXPRESS;"
-    r"DATABASE=BistDB;Trusted_Connection=yes;",
+    r"DATABASE=BistDB_Arkadas;Trusted_Connection=yes;",
 )
 
 # hisse yoksa ekler, varsa gunceller (tek komutta)
