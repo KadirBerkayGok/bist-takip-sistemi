@@ -4,7 +4,8 @@
 }
 
 @* javascript ozet sayilarini buradan okuyor *@
-<span hidden data-ozet data-yukselen="@Model.Yukselen" data-dusen="@Model.Dusen" data-sabit="@Model.Sabit"></span>
+<span hidden data-ozet data-yukselen="@Model.Yukselen" data-dusen="@Model.Dusen" data-sabit="@Model.Sabit"
+      data-son-veri="@(Model.SonVeriZamani?.ToString("dd.MM.yyyy HH:mm:ss") ?? "")"></span>
 
 <div class="tablo-kart">
     <div class="table-responsive">
@@ -79,7 +80,7 @@
                 @if (Model.Satirlar.Count == 0)
                 {
                     <tr><td colspan="9"><div class="bos-durum"><div class="ikon">📡</div>
-                        AnlikFiyat tablosu boş. <code>python veri/canli_fiyat.py</code> scriptini çalıştırın.</div></td></tr>
+                        Canlı fiyat akışı henüz veri alamadı. Bağlantı otomatik olarak yeniden denenecek.</div></td></tr>
                 }
             </tbody>
         </table>

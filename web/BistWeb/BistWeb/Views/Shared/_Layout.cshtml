@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-theme="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,124 +8,132 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/BistWeb.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/platform.css" asp-append-version="true" />
 </head>
 @{
-    bool girisli = User.Identity?.IsAuthenticated == true;                    // giris sayfasinda menu gizli
+    bool girisli = User.Identity?.IsAuthenticated == true;
     bool yonetici = Oturum.YoneticiMi(Context);
-    bool musteriModu = Oturum.MusteriModu(Context);                          // menu ve renkler moda gore degisiyor
-    var aktif = ViewContext.RouteData.Values["controller"]?.ToString();      // hangi sayfadayiz (menude vurgulamak icin)
-    string Sinif(params string[] c) => "nav-link" + (c.Contains(aktif) ? " active" : "");
+    bool musteriModu = Oturum.MusteriModu(Context);
+    string aktif = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    string eylem = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    bool grafikEkrani = aktif == "Sinyal" && eylem == "Detay";
+    bool sanalEkran = aktif == "PortfoyIslem" && eylem == "Ekle";
+    bool sanalModAktif = sanalEkran || (aktif == "Musteri" && eylem == "Islem");
+    bool tamEkranTerminal = grafikEkrani || sanalEkran;
+    string Sinif(params string[] controller) => "rail-link" + (controller.Contains(aktif) ? " active" : "");
+    Microsoft.AspNetCore.Html.IHtmlContent Ikon(string yol) => Html.Raw($"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"{yol}\" /></svg>");
 }
-<body class="@(musteriModu ? "musteri-modu" : "yonetici-modu")">
-    <header class="sticky-top">
-        <nav class="navbar navbar-expand-lg navbar-dark ana-menu">
-            <div class="container-fluid">
-                @* logo: kucuk yukselen grafik ikonu *@
-                <a class="navbar-brand d-flex align-items-center gap-2" asp-controller="@(musteriModu ? "Musteri" : "Home")" asp-action="Index">
-                    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-                        <rect width="24" height="24" rx="6" fill="#22c55e" />
-                        <polyline points="4,16 9,11 13,14 20,6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    <span>BIST<span class="text-success">Takip</span></span>
+<body class="@(musteriModu ? "musteri-modu" : "yonetici-modu") @(tamEkranTerminal ? "trade-route" : "")">
+    @if (girisli)
+    {
+        <div class="terminal-shell">
+            <header class="terminal-appbar">
+                <button type="button" class="rail-toggle" id="sidebarToggle" aria-label="Menüyü aç">☰</button>
+                <a class="terminal-brand" asp-controller="@(musteriModu ? "Musteri" : "Home")" asp-action="Index" aria-label="BIST Takip ana sayfa">
+                    <span class="terminal-brand-word">BIST<span>Takip</span></span>
+                    <span class="terminal-brand-arrow">↗</span>
+                </a>
+
+                <div class="terminal-mode-switch">
+                    <a class="mode-link @(aktif == "CanliFiyat" ? "active" : "")" asp-controller="CanliFiyat" asp-action="Index">İzle</a>
+                    <a class="mode-link @(sanalModAktif ? "active" : "")"
+                       asp-controller="@(musteriModu ? "Musteri" : "PortfoyIslem")"
+                       asp-action="@(musteriModu ? "Islem" : "Ekle")">Sanal</a>
+                    <a class="mode-link mode-live @(aktif == "Sinyal" ? "active" : "")" asp-controller="Sinyal" asp-action="Detay" asp-route-id="1"><i></i> Canlı</a>
+                </div>
+
+                <div class="terminal-app-actions">
+                    <span class="market-state"><i></i> Veri bağlı</span>
+                    <button type="button" class="theme-toggle" title="Temayı değiştir" aria-label="Temayı değiştir">☀</button>
+                    <vc:mod-secici />
+                    @if (musteriModu) { <vc:bildirim-zili /> }
+                    <div class="dropdown">
+                        <button class="terminal-user dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Kullanıcı menüsü">
+                            <span>@(yonetici ? "Y" : "M")</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end terminal-dropdown">
+                            <li><span class="dropdown-item-text"><strong>@User.Identity?.Name</strong><small>@(yonetici ? "Yönetici" : "Müşteri")</small></span></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><form asp-controller="Giris" asp-action="Cikis" method="post"><button type="submit" class="dropdown-item">Çıkış yap</button></form></li>
+                        </ul>
+                    </div>
+                </div>
+            </header>
+
+            <aside class="terminal-rail" id="platformSidebar">
+                <nav class="rail-nav" aria-label="Ana navigasyon">
+                    <a class="rail-link @((musteriModu ? aktif == "Musteri" && eylem == "Index" : aktif == "Home") ? "active" : "")" asp-controller="@(musteriModu ? "Musteri" : "Home")" asp-action="Index" data-label="Panel">
+                        @Ikon("M4 13h6V4H4v9Zm10 7h6V11h-6v9ZM4 20h6v-3H4v3Zm10-13h6V4h-6v3Z")<span>Panel</span>
+                    </a>
+                    <a class="rail-link @(aktif == "CanliFiyat" && eylem != "IsiHaritasi" ? "active" : "")" asp-controller="CanliFiyat" asp-action="Index" data-label="Piyasa">
+                        @Ikon("M4 18V9m5 9V5m5 13v-6m5 6V3")<span>Piyasa</span>
+                    </a>
+                    <a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index" data-label="Grafik">
+                        @Ikon("m3 17 5-5 4 3 8-9M4 21h16")<span>Grafik</span>
+                    </a>
+                    <a class="rail-link @(aktif == "CanliFiyat" && eylem == "IsiHaritasi" ? "active" : "")" asp-controller="CanliFiyat" asp-action="IsiHaritasi" data-label="Isı Haritası">
+                        @Ikon("M3 3h8v8H3V3Zm10 0h8v5h-8V3Zm0 7h8v11h-8V10ZM3 13h8v8H3v-8Z")<span>Harita</span>
+                    </a>
+                    <div class="rail-separator"></div>
                     @if (musteriModu)
                     {
-                        <span class="badge bg-warning text-dark ms-1">Müşteri</span>
+                        <a class="rail-link @(aktif == "Musteri" && eylem == "IzlemeListem" ? "active" : "")" asp-controller="Musteri" asp-action="IzlemeListem" data-label="İzleme Listem">
+                            @Ikon("m4 12 5 5L20 6M4 19h16M4 5h7")<span>Listem</span>
+                        </a>
+                        <a class="rail-link @(aktif == "Musteri" && eylem == "Islem" ? "active" : "")" asp-controller="Musteri" asp-action="Islem" data-label="Al / Sat">
+                            @Ikon("M7 7h11l-3-3m3 3-3 3M17 17H6l3 3m-3-3 3-3")<span>Al/Sat</span>
+                        </a>
+                        <a class="rail-link @(aktif == "Musteri" && eylem == "Portfoy" ? "active" : "")" asp-controller="Musteri" asp-action="Portfoy" data-label="Portföy">
+                            @Ikon("M4 7h16v13H4V7Zm4 0V4h8v3M8 12h8")<span>Portföy</span>
+                        </a>
+                        <a class="rail-link @(aktif == "Musteri" && eylem == "Islemlerim" ? "active" : "")" asp-controller="Musteri" asp-action="Islemlerim" data-label="İşlem Geçmişi">
+                            @Ikon("M5 3h14v18H5V3Zm3 5h8m-8 4h8m-8 4h5")<span>İşlemler</span>
+                        </a>
+                        <a class="rail-link @(aktif == "Musteri" && eylem == "Alarmlar" ? "active" : "")" asp-controller="Musteri" asp-action="Alarmlar" data-label="Alarmlar">
+                            @Ikon("M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4")<span>Alarm</span>
+                        </a>
                     }
-                </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu"
-                        aria-controls="menu" aria-expanded="false" aria-label="Menüyü aç">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="collapse navbar-collapse" id="menu">
-                    <ul class="navbar-nav me-auto">
-                        @if (!girisli) { }
-                        else if (musteriModu)
-                        {
-                            @* musterinin gordugu menu *@
-                            <li class="nav-item"><a class="@Sinif("Musteri")" asp-controller="Musteri" asp-action="Index">Panelim</a></li>
-                            <li class="nav-item"><a class="@Sinif("CanliFiyat")" asp-controller="CanliFiyat" asp-action="Index">Piyasa</a></li>
-                            <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
-                            <li class="nav-item"><a class="nav-link" asp-controller="CanliFiyat" asp-action="IsiHaritasi">Isı Haritası</a></li>
-                            <li class="nav-item"><a class="nav-link" asp-controller="Musteri" asp-action="Islem">Al / Sat</a></li>
-                            <li class="nav-item"><a class="nav-link" asp-controller="Musteri" asp-action="Alarmlar">Alarmlarım</a></li>
-                        }
-                        else
-                        {
-                            @* yoneticinin gordugu menu *@
-                            <li class="nav-item"><a class="@Sinif("Home")" asp-controller="Home" asp-action="Index">Panel</a></li>
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle @(aktif == "CanliFiyat" ? "active" : "")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Piyasa</a>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="CanliFiyat" asp-action="Index">Canlı fiyatlar</a></li>
-                                    <li><a class="dropdown-item" asp-controller="CanliFiyat" asp-action="IsiHaritasi">Sektör ısı haritası</a></li>
-                                </ul>
-                            </li>
-                            <li class="nav-item"><a class="@Sinif("Sinyal")" asp-controller="Sinyal" asp-action="Index">Sinyaller</a></li>
-                            <li class="nav-item"><a class="@Sinif("Rapor")" asp-controller="Rapor" asp-action="Index">Raporlar</a></li>
-                            <li class="nav-item"><a class="@Sinif("PortfoyIslem")" asp-controller="PortfoyIslem" asp-action="Index">Portföyler</a></li>
-                            <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle @(new[] { "Hisse", "Sektor", "Kullanici", "IzlemeListesi" }.Contains(aktif) ? "active" : "")"
-                                   href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">Tanımlar</a>
-                                <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="Hisse" asp-action="Index">Hisseler</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Sektor" asp-action="Index">Sektörler</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Kullanici" asp-action="Index">Kullanıcılar</a></li>
-                                    <li><a class="dropdown-item" asp-controller="IzlemeListesi" asp-action="Index">İzleme Listeleri</a></li>
-                                </ul>
-                            </li>
-                            <li class="nav-item"><a class="@Sinif("Log")" asp-controller="Log" asp-action="Index">Loglar</a></li>
-                        }
-                    </ul>
-                    @if (girisli)
+                    else
                     {
-                        <div class="d-flex align-items-center gap-2">
-                            @* sag ust: yonetici icin gorunum anahtari (Views/Shared/Components/ModSecici) *@
-                            <vc:mod-secici />
-                            @* musteri gorunumunde bildirim zili *@
-                            @if (musteriModu) { <vc:bildirim-zili /> }
-                            @* giris yapan kullanici + cikis *@
-                            <div class="dropdown">
-                                <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    @(yonetici ? "🛠️" : "👤") @User.Identity!.Name
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end shadow">
-                                    <li><span class="dropdown-item-text small text-muted">Rol: @(yonetici ? "Yönetici" : "Müşteri")</span></li>
-                                    <li><hr class="dropdown-divider" /></li>
-                                    <li>
-                                        <form asp-controller="Giris" asp-action="Cikis" method="post">
-                                            <button type="submit" class="dropdown-item">Çıkış yap</button>
-                                        </form>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
+                        <a class="@Sinif("Rapor")" asp-controller="Rapor" asp-action="Index" data-label="Raporlar">
+                            @Ikon("M5 3h14v18H5V3Zm4 4h6M9 11h6M9 15h4")<span>Rapor</span>
+                        </a>
+                        <a class="@Sinif("PortfoyIslem")" asp-controller="PortfoyIslem" asp-action="Index" data-label="Portföyler">
+                            @Ikon("M4 7h16v13H4V7Zm4 0V4h8v3M8 12h8")<span>Portföy</span>
+                        </a>
+                        <a class="@Sinif("Hisse")" asp-controller="Hisse" asp-action="Index" data-label="Hisseler">
+                            @Ikon("M5 20V10h4v10M10 20V4h4v16m1 0v-7h4v7")<span>Hisse</span>
+                        </a>
+                        <a class="@Sinif("Kullanici")" asp-controller="Kullanici" asp-action="Index" data-label="Kullanıcılar">
+                            @Ikon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 4v6m-3-3h6")<span>Kullanıcı</span>
+                        </a>
+                        <a class="@Sinif("Log")" asp-controller="Log" asp-action="Index" data-label="Sistem Logları">
+                            @Ikon("M4 4h16v16H4V4Zm4 5h8m-8 4h8m-8 4h5")<span>Loglar</span>
+                        </a>
                     }
-                </div>
+                </nav>
+                <div class="rail-bottom"><span class="status-dot"></span><small>Canlı</small></div>
+            </aside>
+
+            <div class="platform-workspace">
+                <div class="platform-ticker"><vc:kayan-serit /></div>
+                <main class="platform-main @(tamEkranTerminal ? "terminal-main" : "")" role="main">
+                    <partial name="_Mesajlar" />
+                    @RenderBody()
+                </main>
             </div>
-        </nav>
-        @* kayan fiyat seridi (Views/Shared/Components/KayanSerit) *@
-        <vc:kayan-serit />
-    </header>
-
-    <div class="container py-4">
-        <main role="main" class="pb-3">
-            <partial name="_Mesajlar" />
-            @RenderBody()
-        </main>
-    </div>
-
-    <footer class="border-top footer text-muted">
-        <div class="container d-flex justify-content-between">
-            <span>BIST Hisse Takip ve Al/Sat Sinyal Sistemi · Veritabanı Yönetim Sistemleri projesi</span>
-            @if (yonetici && !musteriModu)
-            {
-                <a asp-controller="Home" asp-action="BaglantiTest">Bağlantı testi</a>
-            }
+            <div class="sidebar-overlay" id="sidebarOverlay"></div>
         </div>
-    </footer>
+    }
+    else
+    {
+        <main class="login-shell"><partial name="_Mesajlar" />@RenderBody()</main>
+    }
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/platform.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

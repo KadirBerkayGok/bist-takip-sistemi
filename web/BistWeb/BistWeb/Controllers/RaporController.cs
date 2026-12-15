@@ -47,7 +47,7 @@ ORDER BY IslemSayisi DESC, IslemHacmi DESC;
             {
                 Anahtar = "sektor-getiri",
                 Baslik = "Sektör bazında ortalama getiri",
-                Aciklama = "Her hisse için fn_HisseGetiri fonksiyonu 1 ay (21 gün) ve 1 yıl (252 gün) için çalıştırılıyor, sonuçlar sektöre göre ortalanıyor.",
+                Aciklama = "Hisselerin son 1 ay ve 1 yıllık performansını sektörlere göre karşılaştırır.",
                 Kavramlar = "Table-valued function · CROSS APPLY · GROUP BY · AVG / MAX / MIN",
                 Sql = """
 SELECT s.SektorAdi,
@@ -69,7 +69,7 @@ ORDER BY OrtGetiri1Yil DESC;
             {
                 Anahtar = "karli-musteri",
                 Baslik = "En kârlı müşteriler",
-                Aciklama = "Kâr/zarar = satışlardan gelen para − alışlara giden para + elde kalan hisselerin bugünkü değeri (fn_PortfoyDegeri).",
+                Aciklama = "Müşterilerin nakit bakiyesi ile eldeki hisselerinin güncel değerini birlikte karşılaştırır.",
                 Kavramlar = "Scalar function · LEFT JOIN · GROUP BY · ISNULL",
                 Sql = """
 SELECT k.KullaniciAdi,
@@ -91,7 +91,7 @@ ORDER BY KarZarar DESC;
             {
                 Anahtar = "sinyal-basari",
                 Baslik = "Sinyal başarı oranı (strateji işe yarıyor mu?)",
-                Aciklama = "Her sinyalden 20 işlem günü sonra fiyat ne olmuş: AL'dan sonra yükseldiyse, SAT'tan sonra düştüyse başarılı. ROLLUP en alta TOPLAM satırı ekliyor.",
+                Aciklama = "Her sinyalden 20 işlem günü sonraki sonucu ölçer; AL sonrası yükselişi ve SAT sonrası düşüşü başarılı kabul eder.",
                 Kavramlar = "LEAD() · View · GROUP BY ROLLUP · GROUPING()",
                 Sql = """
 SELECT CASE WHEN GROUPING(SinyalTuru) = 1 THEN N'TOPLAM' ELSE SinyalTuru END AS SinyalTuru,
@@ -110,7 +110,7 @@ GROUP BY ROLLUP (SinyalTuru);
             {
                 Anahtar = "sinyal-sektor",
                 Baslik = "Sektörlere göre sinyal başarısı",
-                Aciklama = "Strateji hangi sektörde daha iyi çalışıyor? En az 5 sinyali olan sektörler (HAVING).",
+                Aciklama = "Stratejinin hangi sektörlerde daha iyi çalıştığını, yeterli sinyal bulunan sektörler üzerinden karşılaştırır.",
                 Kavramlar = "View · GROUP BY · HAVING · AVG(CAST)",
                 Sql = """
 SELECT SektorAdi,
@@ -178,7 +178,7 @@ ORDER BY SektorAdi, SektorIciSira;
             {
                 Anahtar = "bakiye-gecmisi",
                 Baslik = "Bakiye değişiklik geçmişi (audit)",
-                Aciklama = "trg_Kullanici_BakiyeGecmisi trigger'ının yazdığı denetim kayıtları: eski / yeni bakiye, kaynak (prosedür, trigger, elle) ve kim yaptı.",
+                Aciklama = "Bakiye değişikliklerini eski ve yeni tutar, değişiklik kaynağı, zaman ve işlemi yapan kullanıcıyla gösterir.",
                 Kavramlar = "AFTER UPDATE trigger · inserted / deleted · SESSION_CONTEXT · computed column",
                 Sql = """
 SELECT TOP 50
@@ -198,7 +198,7 @@ ORDER BY b.KayitId DESC;
             {
                 Anahtar = "alarm-ozet",
                 Baslik = "Fiyat alarmları özeti",
-                Aciklama = "Hangi hisselere kaç alarm kurulmuş, kaçı çalışmış. Hiç alarmı olmayan hisseler gelmesin diye INNER JOIN.",
+                Aciklama = "Hangi hisselere kaç alarm kurulduğunu, kaçının beklediğini ve kaçının çalıştığını gösterir.",
                 Kavramlar = "GROUP BY · SUM(CASE) · MAX · alt sorgu",
                 Sql = """
 SELECT h.Sembol,

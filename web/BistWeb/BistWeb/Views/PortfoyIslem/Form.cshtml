@@ -1,81 +1,178 @@
 @model PortfoyIslem
+@using Microsoft.AspNetCore.Mvc.Rendering
 @{
     bool yeni = Model.IslemId == 0;
-    ViewData["Title"] = yeni ? "Yeni alım / satım" : "İşlemi düzenle";
+    var kullanicilar = (List<SelectListItem>)ViewBag.Kullanicilar;
+    var hisseler = (List<SelectListItem>)ViewBag.Hisseler;
+    ViewData["Title"] = yeni ? "Sanal İşlem Terminali" : "Sanal İşlemi Düzenle";
 }
 
-<h1 class="h3 mb-3">@ViewData["Title"]</h1>
-
-<form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post" class="card card-body" style="max-width: 560px">
-    <div asp-validation-summary="ModelOnly" class="text-danger mb-2"></div>
+<form asp-action="@(yeni ? "Ekle" : "Duzenle")" method="post" id="paperTradeForm"
+      class="paper-terminal"
+      data-terminal-endpoint="@Url.Action("TerminalVeri")"
+      data-chart-url="@Url.Action("Detay", "Sinyal")"
+      data-has-users="@(kullanicilar.Count > 0 ? "1" : "0")">
     <input type="hidden" asp-for="IslemId" />
+    <input type="hidden" asp-for="Fiyat" id="paperPrice" />
 
-    <div class="mb-3">
-        <label asp-for="KullaniciId" class="form-label"></label>
-        <select asp-for="KullaniciId" asp-items="ViewBag.Kullanicilar" class="form-select">
-            <option value="0">Seçin…</option>
-        </select>
-        <span asp-validation-for="KullaniciId" class="text-danger small"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="HisseId" class="form-label"></label>
-        <select asp-for="HisseId" asp-items="ViewBag.Hisseler" class="form-select" id="hisseSecimi">
-            <option value="0">Seçin…</option>
-        </select>
-        <span asp-validation-for="HisseId" class="text-danger small"></span>
-    </div>
-    <div class="mb-3">
-        <label class="form-label d-block">İşlem türü</label>
-        <div class="btn-group" role="group">
-            <input type="radio" class="btn-check" asp-for="IslemTuru" value="ALIS" id="turAlis" />
-            <label class="btn btn-outline-success" for="turAlis">ALIŞ</label>
-            <input type="radio" class="btn-check" asp-for="IslemTuru" value="SATIS" id="turSatis" />
-            <label class="btn btn-outline-danger" for="turSatis">SATIŞ</label>
+    <header class="paper-commandbar">
+        <div>
+            <span class="paper-kicker"><i></i> SANAL PİYASA · ANLIK SENARYO</span>
+            <h1>@ViewData["Title"]</h1>
         </div>
-    </div>
-    <div class="row">
-        <div class="col mb-3">
-            <label asp-for="Adet" class="form-label"></label>
-            <input asp-for="Adet" class="form-control" type="number" min="1" step="1" id="adet" />
-            <span asp-validation-for="Adet" class="text-danger small"></span>
+        <div class="paper-command-stats">
+            <span><small>Seçili</small><strong id="paperHeaderSymbol">—</strong></span>
+            <span><small>Son fiyat</small><strong id="paperHeaderPrice">—</strong></span>
+            <span><small>Günlük</small><strong id="paperHeaderChange">—</strong></span>
         </div>
-        <div class="col mb-3">
-            <label asp-for="Fiyat" class="form-label">Fiyat (₺)</label>
-            <input asp-for="Fiyat" class="form-control" type="number" min="0.0001" step="0.0001" id="fiyat" />
-            <span asp-validation-for="Fiyat" class="text-danger small"></span>
-        </div>
-    </div>
-    <p class="text-muted">Tutar: <strong id="tutar">-</strong></p>
+        <a asp-action="Index" class="paper-history-link">İşlem geçmişi →</a>
+    </header>
 
-    <div>
-        <button type="submit" class="btn btn-primary">Kaydet</button>
-        <a asp-action="Index" class="btn btn-link">İptal</a>
+    <div asp-validation-summary="ModelOnly" class="paper-validation"></div>
+
+    <div class="paper-layout">
+        <aside class="paper-symbol-panel" aria-label="Hisse seçimi">
+            <div class="paper-panel-title"><strong>Hisseler</strong><span>@hisseler.Count</span></div>
+            <label class="paper-search"><span>⌕</span><input type="search" id="paperStockSearch" placeholder="Sembol ara..." autocomplete="off" /></label>
+            <div class="paper-symbol-list" id="paperStockList">
+                @foreach (var hisse in hisseler)
+                {
+                    string sembol = hisse.Text.Split(" - ", 2)[0];
+                    string sirket = hisse.Text.Contains(" - ") ? hisse.Text.Split(" - ", 2)[1] : "";
+                    <button type="button" class="paper-symbol-row @(hisse.Value == Model.HisseId.ToString() ? "active" : "")"
+                            data-paper-stock="@hisse.Value" data-paper-search="@hisse.Text.ToUpperInvariant()">
+                        <i>@sembol[..1]</i>
+                        <span><strong>@sembol</strong><small>@sirket</small></span>
+                        <b>›</b>
+                    </button>
+                }
+            </div>
+        </aside>
+
+        <section class="paper-market-stage">
+            <div class="paper-chart-head">
+                <div>
+                    <strong id="paperCompany">Hisse seçin</strong>
+                    <span id="paperMeta">BIST · Günlük</span>
+                </div>
+                <div class="paper-periods" aria-label="Grafik dönemi">
+                    <button type="button" data-paper-period="30">1A</button>
+                    <button type="button" data-paper-period="63">3A</button>
+                    <button type="button" data-paper-period="126" class="active">6A</button>
+                </div>
+                <a id="paperFullChart" class="paper-full-chart" href="#">Tam grafik ↗</a>
+            </div>
+
+            <div class="paper-chart-wrap">
+                <div class="paper-chart-loading" id="paperChartLoading">Piyasa verisi yükleniyor…</div>
+                <svg id="paperChart" class="paper-chart" viewBox="0 0 960 520" role="img" aria-label="Seçilen hissenin mum grafiği"></svg>
+                <div class="paper-chart-legend">
+                    <span class="legend-candle">Mum</span><span class="legend-sma20">SMA20</span><span class="legend-sma50">SMA50</span><span class="legend-band">Bollinger</span>
+                </div>
+            </div>
+
+            <div class="paper-technical-strip">
+                <div><small>SMA20</small><strong id="paperSma20">—</strong></div>
+                <div><small>SMA50</small><strong id="paperSma50">—</strong></div>
+                <div><small>RSI 14</small><strong id="paperRsi">—</strong></div>
+                <div><small>Trend</small><strong id="paperTrend">—</strong></div>
+                <div><small>Son sinyal</small><strong id="paperSignal">—</strong></div>
+            </div>
+
+            <div class="paper-price-table-wrap">
+                <div class="paper-section-title"><strong>Son fiyat hareketleri</strong><span>OHLC + hacim</span></div>
+                <table class="paper-price-table">
+                    <thead><tr><th>Tarih</th><th>Açılış</th><th>Yüksek</th><th>Düşük</th><th>Kapanış</th><th>Hacim</th></tr></thead>
+                    <tbody id="paperPriceRows"><tr><td colspan="6">Veri yükleniyor…</td></tr></tbody>
+                </table>
+            </div>
+        </section>
+
+        <aside class="paper-order-ticket" aria-label="Sanal emir bileti">
+            <div class="paper-ticket-head"><strong>Emir bileti</strong><span>Simülasyon</span></div>
+
+            @if (kullanicilar.Count == 0)
+            {
+                <div class="paper-account-warning">Sanal işlem kaydetmek için önce bir <a asp-controller="Kullanici" asp-action="Ekle">müşteri hesabı oluşturun</a>. Grafik ve senaryo araçlarını yine kullanabilirsiniz.</div>
+            }
+
+            <label class="paper-field">
+                <span>Portföy / müşteri</span>
+                <select asp-for="KullaniciId" asp-items="kullanicilar" id="paperUser">
+                    <option value="0">Müşteri seçin…</option>
+                </select>
+                <span asp-validation-for="KullaniciId" class="paper-field-error"></span>
+            </label>
+
+            <label class="paper-field">
+                <span>Hisse</span>
+                <select asp-for="HisseId" asp-items="hisseler" id="paperStock">
+                    <option value="0">Hisse seçin…</option>
+                </select>
+                <span asp-validation-for="HisseId" class="paper-field-error"></span>
+            </label>
+
+            <div class="paper-side-toggle" role="group" aria-label="İşlem türü">
+                <input type="radio" class="btn-check" asp-for="IslemTuru" value="ALIS" id="turAlis" />
+                <label for="turAlis">ALIŞ</label>
+                <input type="radio" class="btn-check" asp-for="IslemTuru" value="SATIS" id="turSatis" />
+                <label for="turSatis">SATIŞ</label>
+            </div>
+
+            <div class="paper-ticket-grid">
+                <label class="paper-field">
+                    <span>Lot</span>
+                    <input asp-for="Adet" type="number" min="1" step="1" id="paperQuantity" />
+                    <span asp-validation-for="Adet" class="paper-field-error"></span>
+                </label>
+                <label class="paper-field">
+                    <span>Vade</span>
+                    <select id="paperHorizon">
+                        <option value="1">Günlük</option>
+                        <option value="5" selected>Haftalık</option>
+                        <option value="21">Aylık</option>
+                    </select>
+                </label>
+            </div>
+
+            <label class="paper-field">
+                <span>Risk profili <b id="paperRiskLabel">Orta · %2</b></span>
+                <input type="range" id="paperRisk" min="1" max="5" value="2" step="1" />
+            </label>
+
+            <div class="paper-ticket-grid">
+                <label class="paper-field">
+                    <span>Stop-loss</span>
+                    <input type="number" id="paperStop" min="0" step="0.01" />
+                </label>
+                <label class="paper-field">
+                    <span>Hedef fiyat</span>
+                    <input type="number" id="paperTarget" min="0" step="0.01" />
+                </label>
+            </div>
+
+            <div class="paper-order-summary">
+                <div><span>Piyasa fiyatı</span><strong id="paperMarketPrice">—</strong></div>
+                <div><span>Tahmini tutar</span><strong id="paperTotal">—</strong></div>
+                <div><span>Nakit</span><strong id="paperCash">—</strong></div>
+                <div><span>Eldeki</span><strong id="paperHolding">—</strong></div>
+            </div>
+
+            <div class="paper-decision" id="paperDecision">
+                <div><span>Teknik uygunluk</span><strong id="paperDecisionTitle">Hesaplanıyor…</strong></div>
+                <div class="paper-score"><i id="paperScoreBar"></i></div>
+                <p id="paperDecisionText">Göstergeler ve risk planı değerlendiriliyor.</p>
+            </div>
+
+            <button type="submit" class="paper-submit" id="paperSubmit" @(kullanicilar.Count == 0 ? "disabled" : null)>
+                <span id="paperSubmitText">Sanal alış emrini gerçekleştir</span><b>→</b>
+            </button>
+            <p class="paper-disclaimer">Teknik değerlendirme eğitim ve simülasyon amaçlıdır; yatırım tavsiyesi değildir. İşlem sunucudaki son fiyatla kaydedilir.</p>
+        </aside>
     </div>
 </form>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        // hisse secilince son fiyati getirip fiyat kutusuna yaziyorum, tutari hesapliyorum
-        const hisse = document.getElementById('hisseSecimi');
-        const fiyat = document.getElementById('fiyat');
-        const adet = document.getElementById('adet');
-        const tutar = document.getElementById('tutar');
-        const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
-
-        function tutarHesapla() {
-            const t = (parseFloat(fiyat.value) || 0) * (parseInt(adet.value) || 0);
-            tutar.textContent = t > 0 ? tl.format(t) : '-';
-        }
-
-        hisse.addEventListener('change', async () => {
-            if (hisse.value === '0') return;
-            const cevap = await fetch('@Url.Action("SonFiyat")?hisseId=' + hisse.value);
-            const veri = await cevap.json();
-            if (veri.fiyat) { fiyat.value = veri.fiyat; tutarHesapla(); }
-        });
-        fiyat.addEventListener('input', tutarHesapla);
-        adet.addEventListener('input', tutarHesapla);
-        tutarHesapla();
-    </script>
+    <script src="~/js/trade-terminal.js" asp-append-version="true"></script>
 }

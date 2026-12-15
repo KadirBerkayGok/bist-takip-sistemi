@@ -169,6 +169,7 @@ namespace BistWeb.Models
         public List<AnlikFiyatSatiri> Satirlar { get; set; } = new();
         public HashSet<int> Izlenenler { get; set; } = new();               // musterinin izledigi hisseler (yildiz dolu gorunsun)
         public bool MusteriModu { get; set; }
+        public DateTime? SonVeriZamani => Satirlar.Count == 0 ? null : Satirlar.Max(s => s.GuncellemeZamani);
         public int Yukselen => Satirlar.Count(s => s.DegisimYuzde > 0);
         public int Dusen => Satirlar.Count(s => s.DegisimYuzde < 0);
         public int Sabit => Satirlar.Count - Yukselen - Dusen;
@@ -199,11 +200,15 @@ namespace BistWeb.Models
         public decimal? Kapanis { get; set; }
     }
 
-    // grafik noktasi (vw_TeknikGosterge + Sinyal)
+    // grafik noktasi (FiyatGecmisi + teknik gostergeler + Sinyal)
     public class GrafikNoktasi
     {
         public DateTime Tarih { get; set; }
+        public decimal? Acilis { get; set; }
+        public decimal? Yuksek { get; set; }
+        public decimal? Dusuk { get; set; }
         public decimal Kapanis { get; set; }
+        public long? Hacim { get; set; }
         public decimal? SMA20 { get; set; }
         public decimal? SMA50 { get; set; }
         public string? Sinyal { get; set; }
@@ -217,6 +222,8 @@ namespace BistWeb.Models
         public HisseDurum Durum { get; set; } = new();
         public List<GrafikNoktasi> Noktalar { get; set; } = new();
         public List<SinyalSatiri> Sinyaller { get; set; } = new();
+        public List<HisseDurum> PiyasaListesi { get; set; } = new();         // sag terminal panelindeki hisseler
+        public List<AnlikFiyatSatiri> CanliPiyasa { get; set; } = new();     // varsa son fiyat ve gunluk degisim
         public AnlikFiyatSatiri? Canli { get; set; }                        // canli fiyat (varsa)
         public bool Izleniyor { get; set; }                                 // musteri bu hisseyi izliyor mu
         public int EldekiAdet { get; set; }                                 // musterinin elindeki adet
@@ -347,6 +354,9 @@ namespace BistWeb.Models
         public decimal PortfoyDegeri { get; set; }                         // dbo.fn_PortfoyDegeri ile SQL'de hesaplaniyor
         public List<Bildirim> OkunmamisBildirimler { get; set; } = new();
         public decimal ToplamKarZarar => Varliklar.Sum(v => v.KarZarar ?? 0);
+        public decimal ToplamMaliyet => Varliklar.Sum(v => v.Maliyet ?? 0);
+        public decimal? ToplamKarZararYuzde => ToplamMaliyet == 0 ? null : ToplamKarZarar * 100 / ToplamMaliyet;
+        public int PozisyonSayisi => Varliklar.Count;
         public decimal ToplamVarlik => Kullanici.Bakiye + PortfoyDegeri;   // nakit + hisseler
     }
 

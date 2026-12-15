@@ -39,9 +39,9 @@
 
 @* trend filtresi *@
 <div class="d-flex flex-wrap gap-2 mb-3">
-    <a asp-action="Index" class="btn btn-sm @(trend is null ? "btn-dark" : "btn-outline-dark")">Tümü</a>
-    <a asp-action="Index" asp-route-trend="YUKARI" class="btn btn-sm @(trend == "YUKARI" ? "btn-success" : "btn-outline-success")">▲ Yükselen trend @(trend is null ? $"({yukari})" : "")</a>
-    <a asp-action="Index" asp-route-trend="ASAGI" class="btn btn-sm @(trend == "ASAGI" ? "btn-danger" : "btn-outline-danger")">▼ Düşen trend @(trend is null ? $"({asagi})" : "")</a>
+    <a asp-action="Liste" class="btn btn-sm @(trend is null ? "btn-dark" : "btn-outline-dark")">Tümü</a>
+    <a asp-action="Liste" asp-route-trend="YUKARI" class="btn btn-sm @(trend == "YUKARI" ? "btn-success" : "btn-outline-success")">▲ Yükselen trend @(trend is null ? $"({yukari})" : "")</a>
+    <a asp-action="Liste" asp-route-trend="ASAGI" class="btn btn-sm @(trend == "ASAGI" ? "btn-danger" : "btn-outline-danger")">▼ Düşen trend @(trend is null ? $"({asagi})" : "")</a>
 </div>
 
 <div class="tablo-kart">

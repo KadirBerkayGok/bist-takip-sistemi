@@ -21,8 +21,21 @@ namespace BistWeb.Controllers
             _piyasa = piyasa;
         }
 
+        // Grafik menusu ve /Sinyal adresi dogrudan gercek mum grafigini acar.
+        public IActionResult Index()
+        {
+            var ilk = _db.Deger(@"
+                SELECT TOP 1 h.HisseId
+                FROM Hisse h
+                WHERE EXISTS (SELECT 1 FROM FiyatGecmisi f WHERE f.HisseId = h.HisseId)
+                ORDER BY h.Sembol");
+            return ilk is null
+                ? RedirectToAction("Index", "Home")
+                : RedirectToAction(nameof(Detay), new { id = Convert.ToInt32(ilk), gun = 126 });
+        }
+
         // vw_HisseDurum'daki tum hisseler; trend'e gore filtrelenebilir
-        public IActionResult Index(string? trend)
+        public IActionResult Liste(string? trend)
         {
             var durumlar = _db.Listele(@"
                 SELECT HisseId, Sembol, SirketAdi, SektorAdi, SonTarih, SonKapanis, SMA20, SMA50,
@@ -42,7 +55,7 @@ namespace BistWeb.Controllers
                     r => $"{Bicim.TarihSaat((DateTime)r["Zaman"])} · {(string)r["Mesaj"]}");
                 ViewBag.StagingSatir = Convert.ToInt32(_db.Deger("SELECT COUNT(*) FROM StagingFiyat"));   // bekleyen ham veri
             }
-            return View(durumlar);
+            return View("Index", durumlar);
         }
 
         // tek hissenin grafigi ve sinyal gecmisi
@@ -56,20 +69,32 @@ namespace BistWeb.Controllers
                 DurumOku, P("@Id", id));
             if (durum is null) return NotFound();
 
-            // son N gunun kapanis + ortalamalari; sinyal olan gunleri LEFT JOIN ile isaretliyorum
-            // Bollinger bantlari da grafikte; vw_GelismisGosterge'yi once bu hisseye filtreliyorum
+            // Son N gunun gercek OHLC + hacim verisini fiyat tablosundan aliyorum.
+            // Ortalamalar, Bollinger bantlari ve sinyaller ayni tarihe LEFT JOIN ediliyor;
+            // boylece gosterge eksigi olan ilk gunlerde de mum/hacim verisi kaybolmuyor.
             var noktalar = _db.Listele(@"
-                SELECT g.Tarih, g.Kapanis, g.SMA20, g.SMA50, s.SinyalTuru, b.BollingerUst, b.BollingerAlt
-                FROM (SELECT TOP (@Gun) * FROM vw_TeknikGosterge
-                      WHERE HisseId = @Id ORDER BY Tarih DESC) g              -- en yeni N gun
-                LEFT JOIN Sinyal s ON s.HisseId = g.HisseId AND s.Tarih = g.Tarih
+                WITH SonFiyat AS (
+                    SELECT TOP (@Gun) HisseId, Tarih, Acilis, Yuksek, Dusuk, Kapanis, Hacim
+                    FROM FiyatGecmisi
+                    WHERE HisseId = @Id
+                    ORDER BY Tarih DESC
+                )
+                SELECT f.Tarih, f.Acilis, f.Yuksek, f.Dusuk, f.Kapanis, f.Hacim,
+                       g.SMA20, g.SMA50, s.SinyalTuru, b.BollingerUst, b.BollingerAlt
+                FROM SonFiyat f
+                LEFT JOIN vw_TeknikGosterge g ON g.HisseId = f.HisseId AND g.Tarih = f.Tarih
+                LEFT JOIN Sinyal s ON s.HisseId = f.HisseId AND s.Tarih = f.Tarih
                 LEFT JOIN (SELECT Tarih, BollingerUst, BollingerAlt
-                           FROM vw_GelismisGosterge WHERE HisseId = @Id) b ON b.Tarih = g.Tarih
-                ORDER BY g.Tarih",                                            // grafik icin eskiden yeniye
+                           FROM vw_GelismisGosterge WHERE HisseId = @Id) b ON b.Tarih = f.Tarih
+                ORDER BY f.Tarih",                                            // grafik icin eskiden yeniye
                 r => new GrafikNoktasi
                 {
                     Tarih = (DateTime)r["Tarih"],
+                    Acilis = r.DecimalYaDaNull("Acilis"),
+                    Yuksek = r.DecimalYaDaNull("Yuksek"),
+                    Dusuk = r.DecimalYaDaNull("Dusuk"),
                     Kapanis = (decimal)r["Kapanis"],
+                    Hacim = r["Hacim"] is DBNull ? null : Convert.ToInt64(r["Hacim"]),
                     SMA20 = r.DecimalYaDaNull("SMA20"),
                     SMA50 = r.DecimalYaDaNull("SMA50"),
                     Sinyal = r.MetinYaDaNull("SinyalTuru"),
@@ -87,12 +112,22 @@ namespace BistWeb.Controllers
                 ORDER BY s.Tarih DESC",
                 SinyalOku, P("@Id", id));
 
+            var canliPiyasa = _piyasa.CanliFiyatlar();
+            var piyasaListesi = _db.Listele(@"
+                SELECT HisseId, Sembol, SirketAdi, SektorAdi, SonTarih, SonKapanis, SMA20, SMA50,
+                       Trend, SonSinyal, SonSinyalTarihi
+                FROM vw_HisseDurum
+                ORDER BY Sembol",
+                DurumOku);
+
             var detay = new HisseDetay
             {
                 Durum = durum,
                 Noktalar = noktalar,
                 Sinyaller = sinyaller,
-                Canli = _piyasa.CanliFiyatlar().FirstOrDefault(c => c.HisseId == id),   // canli fiyat kutusu icin
+                PiyasaListesi = piyasaListesi,
+                CanliPiyasa = canliPiyasa,
+                Canli = canliPiyasa.FirstOrDefault(c => c.HisseId == id),   // canli fiyat kutusu icin
                 Gosterge = GostergeOku(id),
             };
 

@@ -20,7 +20,7 @@
 
 <div class="sayfa-baslik mb-3">
     <h1 class="h3 mb-1">📑 Raporlar</h1>
-    <div class="text-muted small">Her raporun altında, sonucu üreten SQL sorgusu aynen gösteriliyor.</div>
+    <div class="text-muted small">Piyasa, portföy ve strateji sonuçlarını anlaşılır tablolarla inceleyin.</div>
 </div>
 
 <div class="row g-4">
@@ -33,7 +33,7 @@
                    class="list-group-item list-group-item-action @(r.Anahtar == Model.Secili.Anahtar ? "active" : "")"
                    aria-current="@(r.Anahtar == Model.Secili.Anahtar ? "page" : null)">
                     <div class="fw-semibold">@r.Baslik</div>
-                    <div class="small opacity-75">@r.Kavramlar</div>
+                    <div class="small opacity-75 text-truncate">@r.Aciklama</div>
                 </a>
             }
         </div>
@@ -49,16 +49,12 @@
             <a asp-action="Csv" asp-route-r="@Model.Secili.Anahtar" class="btn btn-sm btn-outline-secondary">⬇ CSV</a>
         </div>
         <div class="small text-muted mb-3">
-            @foreach (var k in Model.Secili.Kavramlar.Split('·', StringSplitOptions.TrimEntries))
-            {
-                <span class="badge bg-primary-subtle text-primary-emphasis me-1">@k</span>
-            }
-            <span class="ms-2">@Model.Satirlar.Count satır · @Model.SureMs.ToString("0", tr) ms</span>
+            <span>Güncel sonuç · @Model.Satirlar.Count kayıt · @Model.SureMs.ToString("0", tr) ms</span>
         </div>
 
         @if (Model.Hata is not null)
         {
-            <div class="alert alert-danger">Sorgu çalışmadı: @Model.Hata</div>
+            <div class="alert alert-danger">Bu rapor şu anda oluşturulamadı. Lütfen daha sonra tekrar deneyin.</div>
         }
         else
         {
@@ -87,24 +83,5 @@
                 </div>
             </div>
         }
-
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div class="kart-baslik">Bu sorgu:</div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" id="kopyala">Kopyala</button>
-                </div>
-                <pre class="sql-kod mb-0" id="sqlMetni">@Model.Secili.Sql.Trim()</pre>
-            </div>
-        </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        document.getElementById('kopyala').addEventListener('click', async e => {
-            await navigator.clipboard.writeText(document.getElementById('sqlMetni').textContent);
-            e.target.textContent = 'Kopyalandı ✓';
-        });
-    </script>
-}

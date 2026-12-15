@@ -1,0 +1,88 @@
+@model MusteriPanel
+@{
+    ViewData["Title"] = "Portföyüm";
+    var renkler = new[] { "#c5a348", "#4e8df7", "#21c77a", "#e24c96", "#8b7cf6", "#f59e0b", "#38bdf8" };
+    var toplam = Model.Varliklar.Sum(v => v.GuncelDeger ?? 0);
+    var baslangic = 0m;
+    var dilimler = new List<string>();
+    for (var i = 0; i < Model.Varliklar.Count; i++)
+    {
+        var oran = toplam > 0 ? (Model.Varliklar[i].GuncelDeger ?? 0) * 100 / toplam : 0;
+        var bitis = baslangic + oran;
+        dilimler.Add($"{renkler[i % renkler.Length]} {baslangic.ToString(System.Globalization.CultureInfo.InvariantCulture)}% {bitis.ToString(System.Globalization.CultureInfo.InvariantCulture)}%");
+        baslangic = bitis;
+    }
+    var dagilim = dilimler.Count > 0 ? $"conic-gradient({string.Join(",", dilimler)})" : "conic-gradient(#253249 0 100%)";
+}
+
+<section class="client-page-head">
+    <div>
+        <span class="client-kicker">PORTFÖY MERKEZİ</span>
+        <h1>Portföyüm</h1>
+        <p>Pozisyonlarınızı, maliyetinizi ve güncel performansınızı tek ekranda izleyin.</p>
+    </div>
+    <div class="client-head-actions">
+        <a asp-action="PortfoyCsv" class="btn btn-outline-secondary">↓ CSV indir</a>
+        <a asp-action="Islem" asp-route-tur="ALIS" class="btn btn-primary">+ Yeni işlem</a>
+    </div>
+</section>
+
+<div class="client-metric-grid client-metric-grid-4">
+    <article class="client-metric"><span>Toplam varlık</span><strong>@Bicim.Para(Model.ToplamVarlik)</strong><small>Nakit + güncel hisse değeri</small></article>
+    <article class="client-metric"><span>Hisse değeri</span><strong>@Bicim.Para(Model.PortfoyDegeri)</strong><small>@Model.PozisyonSayisi açık pozisyon</small></article>
+    <article class="client-metric"><span>Toplam maliyet</span><strong>@Bicim.Para(Model.ToplamMaliyet)</strong><small>Alışların ortalama maliyeti</small></article>
+    <article class="client-metric @(Model.ToplamKarZarar >= 0 ? "positive" : "negative")"><span>Toplam kâr / zarar</span><strong>@(Model.ToplamKarZarar > 0 ? "+" : "")@Bicim.Para(Model.ToplamKarZarar)</strong><small>@Bicim.Yuzde(Model.ToplamKarZararYuzde)</small></article>
+</div>
+
+<div class="client-portfolio-layout">
+    <section class="client-card client-position-card">
+        <header class="client-card-head">
+            <div><span>POZİSYONLAR</span><strong>Açık varlıklar</strong></div>
+            <a asp-action="Islemlerim">İşlem geçmişi →</a>
+        </header>
+        @if (Model.Varliklar.Count == 0)
+        {
+            <div class="client-empty"><b>Henüz açık pozisyon yok</b><span>Piyasadan bir hisse seçerek sanal portföyünüzü oluşturmaya başlayın.</span><a asp-controller="CanliFiyat" asp-action="Index">Piyasayı incele</a></div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table client-table align-middle">
+                    <thead><tr><th>Hisse</th><th class="sayi">Lot</th><th class="sayi">Ort. maliyet</th><th class="sayi">Son fiyat</th><th class="sayi">Güncel değer</th><th class="sayi">K/Z</th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var v in Model.Varliklar)
+                    {
+                        var agirlik = toplam > 0 ? (v.GuncelDeger ?? 0) * 100 / toplam : 0;
+                        <tr>
+                            <td>
+                                <a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@v.HisseId" class="client-symbol"><i>@v.Sembol[..Math.Min(2, v.Sembol.Length)]</i><span><b>@v.Sembol</b><small>Portföyün %@agirlik.ToString("0.0")</small></span></a>
+                            </td>
+                            <td class="sayi">@Bicim.Sayi(v.NetAdet)</td>
+                            <td class="sayi">@Bicim.Fiyat(v.OrtalamaMaliyet)</td>
+                            <td class="sayi fw-semibold">@Bicim.Fiyat(v.GuncelFiyat)</td>
+                            <td class="sayi">@Bicim.Para(v.GuncelDeger)</td>
+                            <td class="sayi"><b class="@(v.KarZarar >= 0 ? "client-up" : "client-down")">@Bicim.Para(v.KarZarar)</b><small class="d-block @(v.KarZararYuzde >= 0 ? "client-up" : "client-down")">@Bicim.Yuzde(v.KarZararYuzde)</small></td>
+                            <td class="text-end text-nowrap"><a asp-action="Islem" asp-route-hisseId="@v.HisseId" asp-route-tur="ALIS" class="btn btn-sm btn-al">Al</a> <a asp-action="Islem" asp-route-hisseId="@v.HisseId" asp-route-tur="SATIS" class="btn btn-sm btn-sat">Sat</a></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <aside class="client-card client-allocation-card">
+        <header class="client-card-head"><div><span>DAĞILIM</span><strong>Varlık ağırlıkları</strong></div></header>
+        <div class="client-donut" style="background:@dagilim"><div><strong>@Model.PozisyonSayisi</strong><span>pozisyon</span></div></div>
+        <div class="client-allocation-list">
+            @for (var i = 0; i < Model.Varliklar.Count; i++)
+            {
+                var v = Model.Varliklar[i];
+                var oran = toplam > 0 ? (v.GuncelDeger ?? 0) * 100 / toplam : 0;
+                <div><i style="background:@renkler[i % renkler.Length]"></i><b>@v.Sembol</b><span>@oran.ToString("0.0")%</span></div>
+            }
+            @if (Model.Varliklar.Count == 0) { <p>Dağılım, ilk işleminizden sonra burada oluşur.</p> }
+        </div>
+        <div class="client-cash-row"><span>Kullanılabilir nakit</span><strong>@Bicim.Para(Model.Kullanici.Bakiye)</strong></div>
+    </aside>
+</div>

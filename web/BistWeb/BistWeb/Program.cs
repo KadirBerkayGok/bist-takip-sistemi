@@ -10,6 +10,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Logging.AddFilter("System.Net.Http.HttpClient.PiyasaAkisi", LogLevel.Warning);
 
 // tum sayfalar varsayilan olarak giris ister (AuthorizeFilter); sadece [AllowAnonymous] olanlar acik
 builder.Services.AddControllersWithViews(o => o.Filters.Add(new AuthorizeFilter()));
@@ -31,6 +32,12 @@ builder.Services.AddHttpContextAccessor();            // Veritabani sinifi "kim 
 builder.Services.AddSingleton<Veritabani>();        // baglanti yardimcisi (EF yok)
 builder.Services.AddSingleton<PortfoyServisi>();    // alim / satim islemleri (yonetici + musteri ortak)
 builder.Services.AddSingleton<PiyasaSorgulari>();   // canli fiyat ve izleme sorgulari (birden fazla sayfa kullaniyor)
+builder.Services.AddHttpClient("PiyasaAkisi", istemci =>
+{
+    istemci.Timeout = TimeSpan.FromSeconds(8);
+    istemci.DefaultRequestHeaders.UserAgent.ParseAdd("BistTakip/1.0");
+});
+builder.Services.AddHostedService<PiyasaVeriAkisi>(); // toplu fiyat akisini saniyede bir guvenli veritabanina yazar
 
 var app = builder.Build();
 

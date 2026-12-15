@@ -2,26 +2,31 @@
 @{
     ViewData["Title"] = "Fiyat Alarmlarım";
     var alarmlar = (List<FiyatAlarm>)ViewBag.Alarmlar;
+    var aktifSayi = alarmlar.Count(a => a.Aktif);
+    var calisanSayi = alarmlar.Count - aktifSayi;
 }
 
-<section class="hero mb-4">
-    <h1 class="h3 mb-1">🔔 Fiyat alarmlarım</h1>
-    <div class="alt-yazi small">
-        Bir hisse belirlediğiniz fiyatın altına iner ya da üstüne çıkarsa bildirim alırsınız.
-        Kontrolü veritabanındaki <code class="text-warning">trg_AnlikFiyat_Alarm</code> trigger'ı yapar: canlı fiyat her güncellendiğinde çalışır.
-    </div>
+<section class="client-page-head">
+    <div><span class="client-kicker">FİYAT TAKİBİ</span><h1>Fiyat alarmlarım</h1><p>Bir hisse belirlediğiniz fiyatın altına indiğinde veya üstüne çıktığında bildirim alın.</p></div>
+    <a asp-action="Bildirimler" class="btn btn-outline-secondary">Bildirimler →</a>
 </section>
+
+<div class="client-metric-grid client-metric-grid-3">
+    <article class="client-metric"><span>Toplam alarm</span><strong>@alarmlar.Count</strong><small>Oluşturulan kurallar</small></article>
+    <article class="client-metric positive"><span>Aktif</span><strong>@aktifSayi</strong><small>Fiyat bekleniyor</small></article>
+    <article class="client-metric"><span>Çalışan</span><strong>@calisanSayi</strong><small>Hedefe ulaşan</small></article>
+</div>
 
 <div class="row g-4">
     @* ---------- yeni alarm formu ---------- *@
     <div class="col-lg-4">
-        <form asp-action="AlarmEkle" method="post" class="card">
+        <form asp-action="AlarmEkle" method="post" class="card client-card client-alarm-form">
             <div class="card-body">
                 <div class="kart-baslik mb-3">Yeni alarm</div>
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2"></div>
                 <div class="mb-3">
                     <label asp-for="HisseId" class="form-label"></label>
-                    <select asp-for="HisseId" asp-items="ViewBag.Hisseler" class="form-select">
+                    <select asp-for="HisseId" asp-items="ViewBag.Hisseler" class="form-select" id="alarmHisse">
                         <option value="0">Seçin…</option>
                     </select>
                     <span asp-validation-for="HisseId" class="text-danger small"></span>
@@ -37,17 +42,18 @@
                 </div>
                 <div class="mb-3">
                     <label asp-for="HedefFiyat" class="form-label">Hedef fiyat (₺)</label>
-                    <input asp-for="HedefFiyat" class="form-control" type="number" step="0.01" min="0.01" />
+                    <input asp-for="HedefFiyat" class="form-control" type="number" step="0.01" min="0.01" id="alarmHedef" />
                     <span asp-validation-for="HedefFiyat" class="text-danger small"></span>
                 </div>
-                <button type="submit" class="btn btn-primary w-100">Alarm kur</button>
+                <div class="client-alarm-hint"><span>Canlı kontrol</span><strong id="alarmAnlik">Hisse seçin</strong></div>
+                <button type="submit" class="btn btn-primary w-100">Alarmı etkinleştir</button>
             </div>
         </form>
     </div>
 
     @* ---------- alarm listesi ---------- *@
     <div class="col-lg-8">
-        <div class="tablo-kart">
+        <div class="tablo-kart client-card">
             <table class="table align-middle">
                 <thead><tr><th>Hisse</th><th>Koşul</th><th class="sayi">Hedef</th><th class="sayi">Güncel</th><th>Durum</th><th></th></tr></thead>
                 <tbody>
@@ -61,11 +67,11 @@
                             <td>
                                 @if (a.Aktif)
                                 {
-                                    <span class="badge bg-primary">Bekliyor</span>
+                                    <span class="client-status waiting"><i></i> Bekliyor</span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-success">Çalıştı</span>
+                                    <span class="client-status completed"><i></i> Çalıştı</span>
                                     <div class="small">@Bicim.TarihSaat(a.TetiklenmeZamani) · @Bicim.Fiyat(a.TetiklenenFiyat) ₺</div>
                                 }
                             </td>
@@ -87,4 +93,22 @@
     </div>
 </div>
 
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+    (() => {
+        const hisse = document.getElementById('alarmHisse');
+        const hedef = document.getElementById('alarmHedef');
+        const anlik = document.getElementById('alarmAnlik');
+        const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+        hisse?.addEventListener('change', async () => {
+            if (hisse.value === '0') { anlik.textContent = 'Hisse seçin'; return; }
+            try {
+                const veri = await (await fetch('@Url.Action("HisseBilgi")?hisseId=' + hisse.value)).json();
+                anlik.textContent = veri.fiyat ? 'Güncel fiyat ' + tl.format(veri.fiyat) : 'Fiyat bekleniyor';
+                if (veri.fiyat && (!hedef.value || Number(hedef.value) === 0)) hedef.value = Number(veri.fiyat).toFixed(2);
+            } catch { anlik.textContent = 'Fiyat alınamadı'; }
+        });
+    })();
+    </script>
+}

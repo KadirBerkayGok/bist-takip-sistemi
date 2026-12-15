@@ -3,12 +3,12 @@
     ViewData["Title"] = "Al / Sat";
 }
 
-<div class="row justify-content-center">
-    <div class="col-lg-6">
+<div class="row justify-content-center client-trade-page">
+    <div class="col-xl-8 col-lg-9">
         <a asp-action="Index" class="small">← Panelim</a>
-        <h1 class="h3 mb-3">Hisse al / sat</h1>
+        <div class="client-page-head compact"><div><span class="client-kicker">SANAL İŞLEM</span><h1>Hisse al / sat</h1><p>Hisseyi ve lot miktarını seçin; tahmini tutarı onaylamadan önce kontrol edin.</p></div></div>
 
-        <form asp-action="Islem" method="post" class="card">
+        <form asp-action="Islem" method="post" class="card client-trade-ticket">
             <div class="card-body">
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 mb-3"></div>
 
@@ -41,8 +41,11 @@
                     <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Nakit</div><div class="fw-semibold">@Bicim.Para(Model.Bakiye)</div></div></div>
                     <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Eldeki</div><div class="fw-semibold" id="eldeki">@Model.EldekiAdet lot</div></div></div>
                 </div>
-                <p class="small text-muted">İşlem, hissenin güncel piyasa fiyatından yapılır. Alışta tutar bakiyenizden düşer, satışta bakiyenize eklenir.
-                    <br />Arka planda <code>sp_HisseAl</code> / <code>sp_HisseSat</code> prosedürü çalışır: bakiye satırı kilitlenir (UPDLOCK), kontrol edilir ve tek transaction'da kaydedilir.</p>
+                <div class="client-order-preview mb-3">
+                    <div><span>İşlem sonrası tahmini nakit</span><strong id="nakitSonrasi">@Bicim.Para(Model.Bakiye)</strong></div>
+                    <div><span>İşlem sonrası tahmini pozisyon</span><strong id="pozisyonSonrasi">@Model.EldekiAdet lot</strong></div>
+                </div>
+                <p class="small text-muted">İşlem güncel piyasa fiyatından sanal olarak gerçekleştirilir. Alışta tutar bakiyenizden düşer, satışta bakiyenize eklenir.</p>
 
                 <button type="submit" class="btn btn-primary btn-lg w-100" id="gonder">Onayla</button>
             </div>
@@ -59,14 +62,21 @@
         const fiyatYazi = document.getElementById('fiyatYazi');
         const tutar = document.getElementById('tutar');
         const eldeki = document.getElementById('eldeki');
+        const nakitSonrasi = document.getElementById('nakitSonrasi');
+        const pozisyonSonrasi = document.getElementById('pozisyonSonrasi');
         const gonder = document.getElementById('gonder');
         const tl = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
         let fiyat = @(Model.Islem.Fiyat.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        let eldekiAdet = @Model.EldekiAdet;
+        const mevcutNakit = @(Model.Bakiye.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         function hesapla() {
             const t = fiyat * (parseInt(adet.value) || 0);
             tutar.textContent = t > 0 ? tl.format(t) : '-';
             const satis = document.getElementById('turSatis').checked;
+            const lot = parseInt(adet.value) || 0;
+            nakitSonrasi.textContent = tl.format(mevcutNakit + (satis ? t : -t));
+            pozisyonSonrasi.textContent = (eldekiAdet + (satis ? -lot : lot)) + ' lot';
             gonder.textContent = satis ? 'Satışı onayla' : 'Alışı onayla';
             gonder.className = 'btn btn-lg w-100 ' + (satis ? 'btn-sat' : 'btn-al');
         }
@@ -75,8 +85,9 @@
             if (hisse.value === '0') return;
             const veri = await (await fetch('@Url.Action("HisseBilgi")?hisseId=' + hisse.value)).json();
             fiyat = veri.fiyat || 0;
+            eldekiAdet = veri.eldeki || 0;
             fiyatYazi.textContent = fiyat ? tl.format(fiyat) : '-';
-            eldeki.textContent = veri.eldeki + ' lot';
+            eldeki.textContent = eldekiAdet + ' lot';
             hesapla();
         });
         adet.addEventListener('input', hesapla);

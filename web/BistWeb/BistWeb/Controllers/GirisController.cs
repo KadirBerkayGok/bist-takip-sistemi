@@ -19,7 +19,6 @@ namespace BistWeb.Controllers
 
         public IActionResult Index(string? returnUrl)
         {
-            if (User.Identity?.IsAuthenticated == true) return AnaSayfa();   // zaten giris yaptiysa
             ViewBag.ReturnUrl = returnUrl;
             return View();
         }
@@ -81,9 +80,5 @@ namespace BistWeb.Controllers
         }
 
         public IActionResult Yetkisiz() => View();
-
-        private IActionResult AnaSayfa() => User.IsInRole(Oturum.Yonetici)
-            ? RedirectToAction("Index", "Home")
-            : RedirectToAction("Index", "Musteri");
     }
 }

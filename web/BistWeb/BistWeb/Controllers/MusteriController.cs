@@ -89,6 +89,28 @@ namespace BistWeb.Controllers
             return View(panel);
         }
 
+        // Portfoy ve izleme listesi panelden bagimsiz, odakli ekranlar.
+        public IActionResult Portfoy()
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+
+            return View(new MusteriPanel
+            {
+                Kullanici = kullanici,
+                Varliklar = _portfoy.Ozet(kullanici.KullaniciId),
+                PortfoyDegeri = Convert.ToDecimal(_db.Deger("SELECT dbo.fn_PortfoyDegeri(@K)", P("@K", kullanici.KullaniciId))),
+            });
+        }
+
+        public IActionResult IzlemeListem()
+        {
+            var kullanici = AktifMusteri();
+            if (kullanici is null) return MusteriYok();
+            ViewBag.Kullanici = kullanici;
+            return View(IzlenenleriOku(kullanici.KullaniciId));
+        }
+
         // ---------------------------------------------------------------
         // alim / satim formu
         // ---------------------------------------------------------------
@@ -302,6 +324,32 @@ namespace BistWeb.Controllers
                 TetiklenenFiyat = r.DecimalYaDaNull("TetiklenenFiyat"),
                 Sembol = (string)r["Sembol"],
                 GuncelFiyat = r.DecimalYaDaNull("GuncelFiyat"),
+            },
+            P("@K", kullaniciId));
+
+        private List<IzlemeKaydi> IzlenenleriOku(int kullaniciId) => _db.Listele(@"
+            SELECT i.HisseId, i.EklenmeTarihi, h.Sembol, h.SirketAdi,
+                   COALESCE(a.SonFiyat, d.SonKapanis) AS SonFiyat,
+                   CAST((a.SonFiyat - a.OncekiKapanis) * 100.0
+                        / NULLIF(a.OncekiKapanis, 0) AS DECIMAL(8,2)) AS DegisimYuzde,
+                   d.Trend, d.SonSinyal, d.SonSinyalTarihi
+            FROM IzlemeListesi i
+            JOIN Hisse h ON h.HisseId = i.HisseId
+            LEFT JOIN AnlikFiyat a    ON a.HisseId = i.HisseId
+            LEFT JOIN vw_HisseDurum d ON d.HisseId = i.HisseId
+            WHERE i.KullaniciId = @K
+            ORDER BY h.Sembol",
+            r => new IzlemeKaydi
+            {
+                HisseId = (int)r["HisseId"],
+                EklenmeTarihi = (DateTime)r["EklenmeTarihi"],
+                Sembol = (string)r["Sembol"],
+                SirketAdi = (string)r["SirketAdi"],
+                SonFiyat = r.DecimalYaDaNull("SonFiyat"),
+                DegisimYuzde = r.DecimalYaDaNull("DegisimYuzde"),
+                Trend = r.MetinYaDaNull("Trend"),
+                SonSinyal = r.MetinYaDaNull("SonSinyal"),
+                SonSinyalTarihi = r.TarihYaDaNull("SonSinyalTarihi"),
             },
             P("@K", kullaniciId));
 

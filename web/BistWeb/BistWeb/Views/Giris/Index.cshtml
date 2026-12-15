@@ -2,46 +2,61 @@
     ViewData["Title"] = "Giriş";
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-7 col-lg-5">
-        <section class="hero mb-4 text-center">
-            <svg width="44" height="44" viewBox="0 0 24 24" aria-hidden="true" class="mb-2">
-                <rect width="24" height="24" rx="6" fill="#22c55e" />
-                <polyline points="4,16 9,11 13,14 20,6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+<div class="login-terminal">
+    <section class="login-showcase" aria-label="BIST Takip tanıtım">
+        <div class="login-brand">
+            <span>BIST<strong>Takip</strong></span><i>↗</i>
+        </div>
+        <div class="login-copy">
+            <span class="login-kicker"><i></i> SQL Server bağlantılı piyasa terminali</span>
+            <h1>Piyasayı izle.<br /><em>Sinyali yakala.</em></h1>
+            <p>Gerçek OHLC grafikleri, teknik göstergeler, sanal portföy ve AL/SAT sinyalleri tek çalışma alanında.</p>
+        </div>
+        <div class="login-chart-art" aria-hidden="true">
+            <div class="chart-art-grid"></div>
+            <svg viewBox="0 0 600 220" preserveAspectRatio="none">
+                <path d="M0 170 C55 155 75 180 120 140 S200 145 245 112 S320 130 360 86 S445 110 490 55 S550 78 600 22" fill="none" stroke="#c5a348" stroke-width="3" />
+                <path d="M0 195 C70 180 110 190 160 165 S245 175 300 143 S390 155 445 120 S525 126 600 88" fill="none" stroke="#4e8df7" stroke-width="2" opacity=".75" />
             </svg>
-            <h1 class="h3 mb-1">BIST Takip'e hoş geldiniz</h1>
-            <div class="alt-yazi small">Hisse takip ve AL / SAT sinyal sistemi</div>
-        </section>
+            <div class="chart-art-caption"><span>OHLC + HACİM</span><span>SMA20 / SMA50</span><span>BOLLINGER</span></div>
+        </div>
+        <div class="login-features">
+            <span><b>30</b> BIST hissesi</span>
+            <span><b>7/24</b> takip alanı</span>
+            <span><b>SHA-256</b> güvenli giriş</span>
+        </div>
+    </section>
 
-        <form asp-action="Index" method="post" class="card">
-            <div class="card-body p-4">
+    <section class="login-panel">
+        <div class="login-panel-inner">
+            <div class="login-mobile-brand">BIST<strong>Takip</strong> ↗</div>
+            <span class="login-eyebrow">TERMINALE GİRİŞ</span>
+            <h2>Tekrar hoş geldiniz</h2>
+            <p class="login-subtitle">Çalışma alanınıza devam etmek için hesabınızla giriş yapın.</p>
+
+            <form asp-action="Index" method="post" class="login-form">
                 @if (ViewBag.Hata is string hata)
                 {
                     <div class="alert alert-danger py-2" role="alert">@hata</div>
                 }
                 <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
-                <div class="mb-3">
-                    <label for="kullaniciAdi" class="form-label">Kullanıcı adı</label>
-                    <input id="kullaniciAdi" name="kullaniciAdi" value="@ViewBag.KullaniciAdi" class="form-control form-control-lg"
-                           autocomplete="username" required autofocus />
+                <div class="login-field">
+                    <label for="kullaniciAdi">Kullanıcı adı</label>
+                    <div class="login-input"><span>◎</span><input id="kullaniciAdi" name="kullaniciAdi" value="@ViewBag.KullaniciAdi" autocomplete="username" required autofocus placeholder="Kullanıcı adınız" /></div>
                 </div>
-                <div class="mb-4">
-                    <label for="sifre" class="form-label">Şifre</label>
-                    <input id="sifre" name="sifre" type="password" class="form-control form-control-lg"
-                           autocomplete="current-password" required />
+                <div class="login-field">
+                    <label for="sifre">Şifre</label>
+                    <div class="login-input"><span>⌑</span><input id="sifre" name="sifre" type="password" autocomplete="current-password" required placeholder="••••••••" /></div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-lg w-100">Giriş yap</button>
-            </div>
-        </form>
+                <button type="submit" class="login-submit">Terminale giriş yap <span>→</span></button>
+            </form>
 
-        @* ders projesi oldugu icin demo hesaplari ekranda gosteriyorum *@
-        <div class="card mt-3">
-            <div class="card-body small">
-                <div class="fw-semibold mb-1">Demo hesapları</div>
-                <div>🛠️ Yönetici: <code>yonetici</code> / <code>yonetici123</code></div>
-                <div>👤 Müşteri: <code>ahmet_kaya</code> (veya diğer kullanıcılar) / <code>1234</code></div>
-                <div class="text-muted mt-1">Şifreler veritabanında <code>HASHBYTES('SHA2_256', tuz + şifre)</code> olarak saklanır.</div>
+            <div class="demo-accounts">
+                <div class="demo-title"><span>Demo hesapları</span><small>Ders projesi erişimi</small></div>
+                <div class="demo-row"><span class="demo-avatar admin">Y</span><div><small>Yönetici</small><code>yonetici / yonetici123</code></div></div>
+                <div class="demo-row"><span class="demo-avatar customer">M</span><div><small>Müşteri</small><code>ahmet_kaya / 1234</code></div></div>
+                <p>Şifreler veritabanında tuzlu SHA-256 özeti olarak saklanır.</p>
             </div>
         </div>
-    </div>
+    </section>
 </div>

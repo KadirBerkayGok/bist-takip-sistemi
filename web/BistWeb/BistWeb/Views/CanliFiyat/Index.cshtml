@@ -7,10 +7,10 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
             <div class="d-flex align-items-center gap-2 mb-1">
-                <span class="canli-nokta"></span><span class="alt-yazi small">CANLI · <span id="sonYenileme">açıldı</span></span>
+                <span class="canli-nokta"></span><span class="alt-yazi small">AKIŞ AÇIK · son kontrol <span id="sonYenileme">şimdi</span></span>
             </div>
             <h1 class="h3 mb-1">@ViewData["Title"]</h1>
-            <div class="alt-yazi small">Yahoo verisi ~15 dk gecikmelidir · tablo <strong id="geriSayim">30</strong> sn sonra yenilenecek</div>
+            <div class="alt-yazi small">Ekran ve fiyat akışı her saniye yenilenir · kaynak yaklaşık 15 dk gecikmeli olabilir · son piyasa işlemi <strong id="sonPiyasaZamani">@(Model.SonVeriZamani?.ToString("dd.MM.yyyy HH:mm:ss") ?? "bekleniyor")</strong></div>
         </div>
         @* piyasa ozeti: yukselen / dusen / sabit (tablo yenilenince javascript gunceller) *@
         <div class="d-flex gap-4 text-center">
@@ -35,9 +35,8 @@
 
 @section Scripts {
     <script>
-        // her 30 saniyede sadece tabloyu yeniden cekiyorum (tum sayfayi degil)
-        const SURE = 30;
-        let kalan = SURE;
+        // her saniye sadece tabloyu yeniden cekiyorum (tum sayfayi degil)
+        const SURE = 1;
         const alan = document.getElementById('tabloAlani');
         const ara = document.getElementById('ara');
         const izlenenBtn = document.getElementById('sadeceIzlenen');
@@ -78,6 +77,7 @@
                     document.getElementById('yukselenSayi').textContent = ozet.dataset.yukselen;
                     document.getElementById('dusenSayi').textContent = ozet.dataset.dusen;
                     document.getElementById('sabitSayi').textContent = ozet.dataset.sabit;
+                    document.getElementById('sonPiyasaZamani').textContent = ozet.dataset.sonVeri || 'bekleniyor';
                 }
                 document.getElementById('sonYenileme').textContent = new Date().toLocaleTimeString('tr-TR');
                 filtrele();
@@ -86,10 +86,6 @@
             }
         }
 
-        setInterval(() => {
-            kalan--;
-            if (kalan <= 0) { kalan = SURE; yenile(); }
-            document.getElementById('geriSayim').textContent = kalan;
-        }, 1000);
+        setInterval(yenile, SURE * 1000);
     </script>
 }

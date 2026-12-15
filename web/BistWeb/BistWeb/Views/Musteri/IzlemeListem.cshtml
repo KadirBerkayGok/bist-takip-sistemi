@@ -1,0 +1,75 @@
+@model List<IzlemeKaydi>
+@{
+    ViewData["Title"] = "İzleme Listem";
+    var donus = Context.Request.Path + Context.Request.QueryString;
+    var yukselen = Model.Count(x => x.DegisimYuzde > 0);
+    var dusen = Model.Count(x => x.DegisimYuzde < 0);
+}
+
+<section class="client-page-head">
+    <div>
+        <span class="client-kicker">KİŞİSEL PİYASA LİSTESİ</span>
+        <h1>İzleme listem</h1>
+        <p>Takip ettiğiniz hisseleri, sinyalleri ve günlük değişimleri karşılaştırın.</p>
+    </div>
+    <a asp-controller="CanliFiyat" asp-action="Index" class="btn btn-primary">+ Hisse ekle</a>
+</section>
+
+<div class="client-metric-grid client-metric-grid-3">
+    <article class="client-metric"><span>İzlenen</span><strong>@Model.Count</strong><small>Toplam hisse</small></article>
+    <article class="client-metric positive"><span>Yükselen</span><strong>@yukselen</strong><small>Bugün artıda</small></article>
+    <article class="client-metric negative"><span>Düşen</span><strong>@dusen</strong><small>Bugün ekside</small></article>
+</div>
+
+<section class="client-card">
+    <header class="client-list-toolbar">
+        <label><span>⌕</span><input type="search" id="watchSearch" placeholder="Sembol veya şirket ara" /></label>
+        <div class="client-filter-tabs" role="group" aria-label="İzleme listesi filtresi">
+            <button type="button" class="active" data-filter="all">Tümü</button>
+            <button type="button" data-filter="up">Yükselen</button>
+            <button type="button" data-filter="down">Düşen</button>
+        </div>
+    </header>
+    <div class="client-watch-grid" id="watchGrid">
+        @foreach (var i in Model)
+        {
+            var sembol = i.Sembol ?? "";
+            var yon = i.DegisimYuzde > 0 ? "up" : i.DegisimYuzde < 0 ? "down" : "flat";
+            <article class="client-watch-card" data-search="@($"{sembol} {i.SirketAdi}".ToLowerInvariant())" data-direction="@yon">
+                <div class="client-watch-top">
+                    <a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@i.HisseId" class="client-symbol"><i>@sembol[..Math.Min(2, sembol.Length)]</i><span><b>@sembol</b><small>@i.SirketAdi</small></span></a>
+                    <form asp-action="IzlemeDegistir" method="post"><input type="hidden" name="hisseId" value="@i.HisseId" /><input type="hidden" name="donus" value="@donus" /><button type="submit" class="client-star" title="Listeden çıkar">★</button></form>
+                </div>
+                <div class="client-watch-price"><strong>@Bicim.Fiyat(i.SonFiyat)</strong><span class="@(yon == "up" ? "client-up" : yon == "down" ? "client-down" : "")">@Bicim.OkluYuzde(i.DegisimYuzde)</span></div>
+                <div class="client-watch-meta"><span>Trend <b>@(i.Trend ?? "Veri bekleniyor")</b></span><span>Sinyal <b class="@(i.SonSinyal == "AL" ? "client-up" : i.SonSinyal == "SAT" ? "client-down" : "")">@(i.SonSinyal ?? "—")</b></span></div>
+                <div class="client-watch-actions"><a asp-controller="Sinyal" asp-action="Detay" asp-route-id="@i.HisseId">Grafik</a><a asp-action="Alarmlar" asp-route-hisseId="@i.HisseId">Alarm</a><a asp-action="Islem" asp-route-hisseId="@i.HisseId" asp-route-tur="ALIS" class="trade">İşlem yap</a></div>
+            </article>
+        }
+        @if (Model.Count == 0)
+        {
+            <div class="client-empty client-empty-wide"><b>İzleme listeniz boş</b><span>Piyasa ekranında yıldız simgesine basarak hisse ekleyebilirsiniz.</span><a asp-controller="CanliFiyat" asp-action="Index">Piyasaya git</a></div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+<script>
+(() => {
+    const search = document.getElementById('watchSearch');
+    const cards = [...document.querySelectorAll('.client-watch-card')];
+    const buttons = [...document.querySelectorAll('[data-filter]')];
+    let filter = 'all';
+    function applyFilter() {
+        const query = (search?.value || '').trim().toLocaleLowerCase('tr');
+        cards.forEach(card => card.hidden = !card.dataset.search.includes(query) || (filter !== 'all' && card.dataset.direction !== filter));
+    }
+    search?.addEventListener('input', applyFilter);
+    buttons.forEach(button => button.addEventListener('click', () => {
+        buttons.forEach(x => x.classList.remove('active'));
+        button.classList.add('active');
+        filter = button.dataset.filter;
+        applyFilter();
+    }));
+})();
+</script>
+}
