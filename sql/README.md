@@ -22,6 +22,7 @@
 | `12_alarm.sql` | `FiyatAlarm`, `Bildirim` tabloları; `trg_AnlikFiyat_Alarm`: canlı fiyat gelince alarmı çalıştırır |
 | `13_gostergeler.sql` | `vw_GelismisGosterge` (RSI14, Bollinger, 52 hafta), `vw_SektorSiralama` (`RANK`), `vw_SinyalBasari` (`LEAD`) |
 | `14_giris.sql` | `Kullanici`'ya `Rol`, `Tuz`, `SifreHash`; `sp_SifreBelirle`, `sp_KullaniciGiris` (`HASHBYTES('SHA2_256')`), demo hesaplar |
+| `15_final_rapor_sorgulari.sql` | Final raporundaki 5 sorgu (en az 3 tablo `JOIN`, `COUNT` / `SUM` / `AVG`, `GROUP BY`, `HAVING`) |
 
 Not: `06_trigger.sql`, ilk fiyat yüklemesinden önce çalıştırılırsa yükleme de loglanır.
 
