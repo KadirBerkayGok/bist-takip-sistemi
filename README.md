@@ -99,6 +99,14 @@ Kullanıcı seçtiği hisse için “altına inerse” veya “üstüne çıkars
 
 Entity Framework kullanılmaz. Veri erişimi parametreli SQL komutlarıyla; analiz ve iş kuralları SQL Server nesneleriyle yönetilir.
 
+### Depo bileşenleri
+
+- <code>web/BistWeb</code>: bu README'de gösterilen ana işlem ve analiz platformu
+- <code>data-service</code>: piyasa verisi indirme ve zamanlanmış aktarım araçları
+- <code>web/BistAnalytics</code>: veri servisi ve REST API odaklı ayrı MVC çalışma alanı
+- <code>sql-test</code>: güvenli geliştirme veritabanı kurulum seti
+- <code>docs</code> ve <code>rapor</code>: ekip dokümantasyonu, kanıtlar ve ER diyagramı
+
 </details>
 
 ## 🚀 Hızlı başlangıç

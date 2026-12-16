@@ -1,12 +1,15 @@
 # Web uygulaması
 
-ASP.NET Core MVC (.NET 10) uygulaması `BistWeb/BistWeb.slnx` çözümündedir.
+Web klasöründe iki ayrı ASP.NET Core MVC (.NET 10) çalışma alanı bulunur:
+
+- `BistWeb/`: README'de gösterilen, müşteri/yönetici rolleri ve işlem terminali tamamlanmış ana uygulama
+- `BistAnalytics/`: uzak `main` dalından gelen veri servisi ve REST API odaklı çalışma alanı
 
 - Kurulum: [../docs/KURULUM.md](../docs/KURULUM.md)
 - Mimari: [../docs/MIMARI.md](../docs/MIMARI.md)
 - Proje özeti: [../README.md](../README.md)
 
-Hızlı derleme:
+Ana uygulamayı çalıştırma:
 
 ```bash
 cd BistWeb/BistWeb

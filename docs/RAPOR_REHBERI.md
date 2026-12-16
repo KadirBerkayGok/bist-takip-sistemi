@@ -44,7 +44,7 @@ Bu dosya dönem raporunu ekip içinde tutarlı hazırlamak için önerilen iskel
 
 | Rapordaki konu | Kaynak |
 |---|---|
-| ER diyagramı | `rapor/image.png`, `rapor/Bist_Proje.drawio.png` |
+| ER diyagramı | `rapor/diagramlar/Bist_Proje.drawio.png` |
 | Tablo ve ilişkiler | `sql-test/01_tablolar.sql` |
 | Örnek veri | `sql-test/02_ornek_veri.sql` |
 | Temel sorgular | `sql-test/03_sorgular.sql` |

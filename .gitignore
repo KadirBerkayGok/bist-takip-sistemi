@@ -441,3 +441,17 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Cross-platform editors and local caches
+.idea/
+.cache/
+dist/
+
+# Local database backups and application overrides
+*.bak
+appsettings.*.local.json
+
+# Generated market data and manual safety copies
+data-service/downloads/
+data-service/cache/
+**/backups/
