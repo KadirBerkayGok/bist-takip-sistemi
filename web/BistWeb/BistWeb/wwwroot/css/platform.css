@@ -1072,6 +1072,9 @@ a { color: #69a0ff; }
 .client-watch-actions a:hover,.client-watch-actions a.trade { color:#ead681; border-color:#5e5436; }
 .client-dashboard-hero { box-shadow:0 18px 40px rgba(0,0,0,.18); }
 .client-trade-ticket { border-top-color:var(--terminal-gold) !important; }
+.client-trade-stat { background:#0c1523; border:1px solid #26354c; }
+.client-trade-stat .text-muted { color:#6f7e93 !important; }
+.client-trade-stat .fw-semibold { color:#dfe7f2; }
 .client-order-preview { display:grid; grid-template-columns:1fr 1fr; border:1px solid #26354c; border-radius:8px; overflow:hidden; }
 .client-order-preview > div { padding:11px 12px; background:#0c1523; }
 .client-order-preview > div + div { border-left:1px solid #26354c; }

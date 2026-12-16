@@ -36,10 +36,10 @@
 
                 @* bilgi kutulari: guncel fiyat, bakiye, elde adet, tutar (javascript dolduruyor) *@
                 <div class="row g-2 text-center mb-3">
-                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Fiyat</div><div class="fw-semibold" id="fiyatYazi">@(Model.Islem.Fiyat > 0 ? Bicim.Fiyat(Model.Islem.Fiyat) : "-")</div></div></div>
-                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Tutar</div><div class="fw-semibold" id="tutar">-</div></div></div>
-                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Nakit</div><div class="fw-semibold">@Bicim.Para(Model.Bakiye)</div></div></div>
-                    <div class="col-6 col-md-3"><div class="bg-light rounded p-2"><div class="small text-muted">Eldeki</div><div class="fw-semibold" id="eldeki">@Model.EldekiAdet lot</div></div></div>
+                    <div class="col-6 col-md-3"><div class="client-trade-stat rounded p-2"><div class="small text-muted">Fiyat</div><div class="fw-semibold" id="fiyatYazi">@(Model.Islem.Fiyat > 0 ? Bicim.Fiyat(Model.Islem.Fiyat) : "-")</div></div></div>
+                    <div class="col-6 col-md-3"><div class="client-trade-stat rounded p-2"><div class="small text-muted">Tutar</div><div class="fw-semibold" id="tutar">-</div></div></div>
+                    <div class="col-6 col-md-3"><div class="client-trade-stat rounded p-2"><div class="small text-muted">Nakit</div><div class="fw-semibold">@Bicim.Para(Model.Bakiye)</div></div></div>
+                    <div class="col-6 col-md-3"><div class="client-trade-stat rounded p-2"><div class="small text-muted">Eldeki</div><div class="fw-semibold" id="eldeki">@Model.EldekiAdet lot</div></div></div>
                 </div>
                 <div class="client-order-preview mb-3">
                     <div><span>İşlem sonrası tahmini nakit</span><strong id="nakitSonrasi">@Bicim.Para(Model.Bakiye)</strong></div>
