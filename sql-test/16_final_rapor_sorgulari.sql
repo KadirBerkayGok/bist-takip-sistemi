@@ -58,11 +58,6 @@ JOIN FiyatGecmisi f ON f.HisseId = h.HisseId
 JOIN TeknikGosterge t ON t.HisseId = f.HisseId AND t.Tarih = f.Tarih
 WHERE t.SMA50 IS NOT NULL
 GROUP BY h.Sembol, s.SektorAdi
-HAVING AVG(f.Hacim) > (
-    SELECT AVG(Hacim) FROM FiyatGecmisi WHERE Tarih > @Baslangic
-)
-ORDER BY OrtHacim DESC;
-GO
 HAVING 100.0 * SUM(CASE WHEN f.Kapanis > t.SMA50 THEN 1 ELSE 0 END) / COUNT(*) > 60
 ORDER BY UstundeYuzde DESC;
 GO
@@ -82,3 +77,8 @@ JOIN Sektor s ON s.SektorId = h.SektorId
 JOIN FiyatGecmisi f ON f.HisseId = h.HisseId
 WHERE f.Tarih > @Baslangic
 GROUP BY h.Sembol, s.SektorAdi
+HAVING AVG(f.Hacim) > (
+    SELECT AVG(Hacim) FROM FiyatGecmisi WHERE Tarih > @Baslangic
+)
+ORDER BY OrtHacim DESC;
+GO
