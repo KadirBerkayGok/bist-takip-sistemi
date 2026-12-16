@@ -11,23 +11,43 @@
 
 Gerçek OHLC verilerini, teknik analizi ve sanal portföy deneyimini tek bir çalışma alanında birleştirir.
 
+<p>
+  <a href="#-platformu-keşfedin"><strong>Ürün turu</strong></a>
+  ·
+  <a href="#-hızlı-başlangıç"><strong>Hızlı başlangıç</strong></a>
+  ·
+  <a href="docs/KURULUM.md"><strong>Kurulum</strong></a>
+  ·
+  <a href="docs/MIMARI.md"><strong>Mimari</strong></a>
+</p>
+
+<img src="docs/images/platform-tanitim.gif" width="960" alt="BIST Takip platformunun hareketli ürün tanıtımı">
+
+<sub>Mum grafik · canlı piyasa · sanal işlem · fiyat alarmı</sub>
+
 </div>
 
-![BIST Takip grafik terminali](docs/images/grafik-terminali.jpg)
+## ✨ Neyi farklı yapıyor?
 
-## Neyi farklı yapıyor?
+<table>
+  <tr>
+    <td width="33%" align="center"><strong>📈 Gerçek mum grafiği</strong><br><sub>OHLC, hacim, SMA20/50, Bollinger ve AL/SAT noktaları</sub></td>
+    <td width="33%" align="center"><strong>⚡ Canlı çalışma alanı</strong><br><sub>Saniyelik ekran yenileme, fiyat şeridi ve mini grafikler</sub></td>
+    <td width="33%" align="center"><strong>🧪 Sanal yatırım</strong><br><sub>İşlem öncesi tutar, bakiye ve yeni pozisyon tahmini</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><strong>⭐ Kişisel liste</strong><br><sub>Takip edilen hisseler ve tek tıkla işlem geçişleri</sub></td>
+    <td align="center"><strong>🔔 Akıllı alarm</strong><br><sub>Fiyat eşiği, canlı kontrol ve bildirim merkezi</sub></td>
+    <td align="center"><strong>👥 İki ayrı rol</strong><br><sub>Yönetici raporları ve müşteriye özel portföy</sub></td>
+  </tr>
+</table>
 
-- **Gerçek mum grafiği:** Açılış, yüksek, düşük ve kapanış değerleriyle OHLC mumları
-- **Teknik analiz:** Hacim, SMA20, SMA50, Bollinger bantları ve geçmiş AL/SAT işaretleri
-- **Etkileşimli sanal işlem:** Hisse, işlem yönü ve lot seçimi; işlem öncesi tutar ve bakiye tahmini
-- **Kişisel çalışma alanı:** İzleme listesi, fiyat alarmı, bildirimler ve portföy takibi
-- **Canlı piyasa görünümü:** Saniyelik ekran yenileme, fiyat şeridi, mini grafikler ve hızlı AL/SAT geçişleri
-- **İki ayrı rol:** Yönetici raporları ile müşteriye özel yatırım simülasyonu
+> **Piyasayı keşfet → Grafiği analiz et → Sanal işlem yap → Alarm kur → Portföyü izle**
 
 > [!IMPORTANT]
 > Bu proje Veritabanı Yönetim Sistemleri dersi kapsamında geliştirilmiştir. Veriler ve sinyaller eğitim amaçlıdır; yatırım tavsiyesi değildir.
 
-## Platformu keşfedin
+## 🎬 Platformu keşfedin
 
 ### Teknik analiz terminali
 
@@ -60,7 +80,10 @@ Kullanıcı seçtiği hisse için “altına inerse” veya “üstüne çıkars
 
 ![Etkileşimli fiyat alarmı ekranı](docs/images/fiyat-alarmi.jpg)
 
-## Kısa özellik listesi
+<details>
+<summary><strong>🧩 Teknik kapsamı görüntüle</strong></summary>
+
+### Kısa özellik listesi
 
 - Portföy değeri ve gerçekleşen/gerçekleşmemiş kâr-zarar
 - Piyasa ısı haritası ve sektör görünümü
@@ -70,13 +93,15 @@ Kullanıcı seçtiği hisse için “altına inerse” veya “üstüne çıkars
 - Tuzlu SHA-256 parola özeti ve cookie tabanlı oturum
 - Sağlayıcı yanıt vermediğinde son başarılı veriyi koruyan fiyat akışı
 
-## Teknoloji
+### Teknoloji
 
 **ASP.NET Core MVC · Razor · .NET 10 · SQL Server 2022 · JavaScript/SVG · Python · yfinance · pyodbc**
 
 Entity Framework kullanılmaz. Veri erişimi parametreli SQL komutlarıyla; analiz ve iş kuralları SQL Server nesneleriyle yönetilir.
 
-## Hızlı başlangıç
+</details>
+
+## 🚀 Hızlı başlangıç
 
 ~~~bash
 git clone -b feature/pro-finance-platform https://github.com/KadirBerkayGok/bist-takip-sistemi.git
@@ -94,7 +119,7 @@ Uygulama: [http://localhost:5229/Giris](http://localhost:5229/Giris)
 
 Veritabanını ilk kez hazırlıyorsanız güvenli SQL sırasını ve bağlantı ayarlarını [kurulum rehberinden](docs/KURULUM.md) uygulayın. Proje yalnızca <code>BistDB_Arkadas</code> geliştirme veritabanını hedefler.
 
-## Daha fazla bilgi
+## 📚 Daha fazla bilgi
 
 - [Kurulum ve sorun çözme](docs/KURULUM.md)
 - [Mimari ve veri akışı](docs/MIMARI.md)
