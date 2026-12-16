@@ -59,7 +59,11 @@ Bu dosya dönem raporunu ekip içinde tutarlı hazırlamak için önerilen iskel
 | İleri göstergeler | `sql-test/13_gostergeler.sql` |
 | Web arayüzü | `web/BistWeb/BistWeb/Views/` |
 | Mum grafik | `Views/Sinyal/Detay.cshtml`, `wwwroot/js/trade-terminal.js` |
-| Güncel arayüz görseli | `docs/images/izleme-listesi.png` |
+| Mum grafik ve teknik göstergeler | `docs/images/grafik-terminali.jpg` |
+| Canlı piyasa ve saniyelik yenileme | `docs/images/canli-piyasa.jpg` |
+| Sanal alış/satış | `docs/images/sanal-islem.jpg` |
+| İzleme listesi | `docs/images/izleme-listesi.png` |
+| Fiyat alarmı | `docs/images/fiyat-alarmi.jpg` |
 
 ## Ekran görüntüsü önerileri
 
